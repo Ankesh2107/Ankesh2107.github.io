@@ -129,14 +129,14 @@ function start() {
   const sampleActive = () => P.t > 0.5 ? P.i + 1 : P.i;
 
   // ---- loop ----
-  const floor = Math.min(dpr, 0.75); let sy = scrollY, dirty = 3, mx = 0, my = 0, px = 0, py = 0, last = performance.now(), intro = reduced ? 1 : 0, began = 0, slow = 0, count = 0;
+  const floor = Math.min(dpr, innerWidth < 700 ? 1.2 : 0.75); let sy = scrollY, dirty = 3, mx = 0, my = 0, px = 0, py = 0, last = performance.now(), intro = reduced ? 1 : 0, began = 0, slow = 0, count = 0;
   addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mx = e.clientX / W - 0.5; my = e.clientY / VH - 0.5; } }, { passive: true });
   addEventListener('resize', layout);
   document.fonts?.ready.then(layout);
 
   function frame(now) {
     if (stopped) return; requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    const gap = now - last, dt = Math.min(0.1, gap / 1000); last = now;
     sy = reduced ? scrollY : Math.abs(scrollY - sy) > VH * 6 ? scrollY : lerp(sy, scrollY, 1 - Math.exp(-dt * 7)); if (Math.abs(scrollY - sy) < 0.3) sy = scrollY;
     const below = scrollY > indexTop - 40; root.classList.toggle('below', below); if (below) root.classList.remove('in-well');
     if (sy >= indexTop && !dirty) return; // the well is out of sight
@@ -158,7 +158,8 @@ function start() {
     well.update(reduced ? 0 : now / 1000, y, P.i > stops.length || (P.i === stops.length && (portrait || P.t > 0.25))); well.lamps.material.uniforms.uPx.value = renderer.getPixelRatio() * VH / 900;
     renderer.info.reset(); renderer.render(scene, cam); ui(sy);
     // Step resolution down if this device cannot keep up.
-    if (began && now - began > 3400 && document.visibilityState === 'visible') { slow += dt; if (++count === 40) { if (slow / 40 > 0.0215 && dpr > floor) { dpr = Math.max(floor, dpr * 0.85); renderer.setPixelRatio(dpr); renderer.setSize(W, VH, false); } fps = Math.round(40 / slow); root.dataset.fps = fps; slow = count = 0; } }
+    if (began && now - began > 3400 && gap < 400) { // a longer gap is a paused tab, not a slow device
+      slow += dt; if (++count === 40) { if (slow / 40 > 0.0215 && dpr > floor) { dpr = Math.max(floor, dpr * 0.85); renderer.setPixelRatio(dpr); renderer.setSize(W, VH, false); } fps = Math.round(40 / slow); root.dataset.fps = fps; slow = count = 0; } }
   }
 
   layout(); renderer.shadowMap.needsUpdate = true;

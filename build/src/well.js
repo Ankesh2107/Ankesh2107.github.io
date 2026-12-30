@@ -73,7 +73,7 @@ export function buildName(material, portrait) {
   return g;
 }
 
-export function buildWell(scene, { lowEnd, anisotropy, renderer, onChange }) {
+export function buildWell(scene, { lowEnd, anisotropy, onChange }) {
   uniforms.uNoise.value = noiseTexture();
   const maps = loadSets({ lowEnd, anisotropy }), rock = stone({ ground: true, scale: 0.17, bump: 1.1 }), r = rng(42), size = 62;
 
@@ -129,18 +129,13 @@ export function buildWell(scene, { lowEnd, anisotropy, renderer, onChange }) {
 
   // Sky dome.
   const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, uniforms: { uNoise: uniforms.uNoise, uEnv: { value: 0 } },
+    side: THREE.BackSide, depthWrite: false, uniforms: { uNoise: uniforms.uNoise },
     vertexShader: `varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader: `varying vec3 vP; uniform sampler2D uNoise; uniform float uEnv; void main(){ vec3 d=normalize(vP); float h=max(d.y,0.); vec3 c=mix(vec3(.945,.788,.659),vec3(.90,.66,.60),smoothstep(0.,.22,h)); c=mix(c,vec3(.52,.50,.70),smoothstep(.15,.95,h)); float cl=texture2D(uNoise,d.xz/(d.y+.35)*.16).r; c=mix(c,vec3(1.,.90,.80),smoothstep(.52,.86,cl)*.55*smoothstep(.04,.35,h)); if(cameraPosition.y<${WATER_Y.toFixed(2)}) c*=smoothstep(.0,.06,d.y)*.9+.1; c=mix(c,vec3(.62,.36,.24),uEnv*smoothstep(.02,-.2,d.y)); gl_FragColor=vec4(pow(c,vec3(2.2)),1.);
+    fragmentShader: `varying vec3 vP; uniform sampler2D uNoise; void main(){ vec3 d=normalize(vP); float h=max(d.y,0.); vec3 c=mix(vec3(.945,.788,.659),vec3(.90,.66,.60),smoothstep(0.,.22,h)); c=mix(c,vec3(.52,.50,.70),smoothstep(.15,.95,h)); float cl=texture2D(uNoise,d.xz/(d.y+.35)*.16).r; c=mix(c,vec3(1.,.90,.80),smoothstep(.52,.86,cl)*.55*smoothstep(.04,.35,h)); if(cameraPosition.y<${WATER_Y.toFixed(2)}) c*=smoothstep(.0,.06,d.y)*.9+.1; gl_FragColor=vec4(pow(c,vec3(2.2)),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
   })); scene.add(sky);
-
-  // What shiny and rough surfaces reflect: this same sky, with warm ground below it.
-  const studio = new THREE.Scene(), dome = new THREE.Mesh(sky.geometry, sky.material.clone()), pm = new THREE.PMREMGenerator(renderer);
-  dome.material.uniforms.uNoise = uniforms.uNoise; dome.material.uniforms.uEnv.value = 1; studio.add(dome);
-  scene.environment = pm.fromScene(studio, 0.02, 1, 900).texture; scene.environmentIntensity = 0.3; pm.dispose(); dome.material.dispose();
 
   let wired = false, props; const paint = stone({ color: '#dd3f17', scale: 0.12, roughness: 0.72, bump: 0.7 }), carved = stone({ color: '#d08a5c', scale: 0.3, roughness: 0.95 });
   // The page works without the models, so a failed download only leaves the canyon empty.

@@ -104,9 +104,10 @@ export function stone({ color = '#ffffff', ground = false, scale = 0.2, roughnes
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * pArm.b;')
       .replace('#include <normal_fragment_maps>', `vec3 wn = normalize(gn + (pBend * BUMP * (1.0 - 0.6 * pDamp) + rise) * detail);
         normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);`)
-      // Dry stone hardly reflects, so the sky map is only read where the rock is wet or carved.
+      // The sky lights every side. Dry stone hardly reflects, so its mirror image is only read where the rock is wet or carved.
       .replace('#include <lights_fragment_maps>', `
         #if defined(USE_ENVMAP) && defined(STANDARD)
+          irradiance += getIBLIrradiance(geometryNormal);
           #ifdef GROUND
             if (pDamp > 0.01) radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * pDamp;
           #else

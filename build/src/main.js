@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildLight } from './light.js';
+import { buildPost } from './post.js';
 import { buildWell, buildName, buildCloth, shared, H, half, WATER_Y } from './well.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -9,7 +10,7 @@ const smooth = t => t * t * t * (t * (t * 6 - 15) + 10), band = (a, b, v) => cla
 
 const stops = $$('.stop'), film = $('.stop.film'), FRAMES = 110;
 let renderer, stopped = false;
-try { renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: true, powerPreference: 'high-performance' }); } catch { fallback(); }
+try { renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: false, powerPreference: 'high-performance' }); } catch { fallback(); }
 function fallback() { stopped = true; root.classList.remove('gl', 'in-well', 'below'); root.classList.add('flat', 'ready'); root.dataset.tone = 'dark'; $('.xray').hidden = true; $('#built').hidden = true; $('[data-xray]').hidden = true; $$('.copy, .hero-copy, .end').forEach(e => e.removeAttribute('style')); }
 if (renderer) start();
 
@@ -23,7 +24,8 @@ function start() {
   const light = buildLight(scene, renderer, { lowEnd, onChange() { dirty = 3; } });
   const well = buildWell(scene, { lowEnd, anisotropy: renderer.capabilities.getMaxAnisotropy(), onChange() { dirty = 3; renderer.shadowMap.needsUpdate = true; } });
   let name = buildName(well.paint, portrait); scene.add(name);
-  if (location.search === '?perf') window.__scene = scene, window.__perf = n => { const gl = renderer.getContext(), px = new Uint8Array(4), t = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, cam); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return +((performance.now() - t) / n).toFixed(1); };
+  const post = buildPost(renderer, scene, cam, { lowEnd }), resize = () => { renderer.setPixelRatio(dpr); renderer.setSize(W, VH, false); post.setSize(W, VH, dpr); };
+  if (location.search === '?perf') window.__scene = scene, window.__post = post, window.__perf = n => { const gl = renderer.getContext(), px = new Uint8Array(4), t = performance.now(); for (let i = 0; i < n; i++) { post.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return +((performance.now() - t) / n).toFixed(1); };
 
   // ---- cloth screens ----
   const loader = new THREE.TextureLoader(), prep = t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t; };
@@ -46,7 +48,7 @@ function start() {
   function dist(c, share) { const f = portrait ? 60 : 42, vis = c.w / share, byW = vis / (2 * Math.tan(f * Math.PI / 360) * (W / VH)); return Math.max(byW, c.h / (portrait ? 0.46 : 0.74) / (2 * Math.tan(f * Math.PI / 360))); }
   function layout() {
     W = root.clientWidth; VH = innerHeight; const p = W / VH < 0.9; if (p !== portrait) { portrait = p; scene.remove(name); name = buildName(well.paint, portrait); scene.add(name); renderer.shadowMap.needsUpdate = true; }
-    renderer.setSize(W, VH, false); cam.aspect = W / VH;
+    resize(); cam.aspect = W / VH;
     const fov = portrait ? 60 : 42;
     poses = [portrait ? { theta: 0, r: -52, y: 52, pitch: -0.50, fov: 50, ox: 0, oy: 0 } : { theta: 0, r: -46, y: 40, pitch: -0.52, fov: 42, ox: 0, oy: 0 }];
     cloths.forEach((c, i) => {
@@ -116,7 +118,7 @@ function start() {
   // ---- how it's built: the same scene as wires, with live numbers ----
   const panel = $('#built'), xbtn = $('.xray'), out = ['fps', 'tri', 'calls', 'res'].map(k => $('#b-' + k)); let xray = false, fps = 0, solid = 0, ticker;
   function setXray(on) {
-    xray = on; well.wire(on); root.classList.toggle('wired', on); panel.hidden = !on; xbtn.setAttribute('aria-expanded', on); xbtn.textContent = on ? 'Put the stone back' : 'How it’s built'; dirty = 3;
+    xray = on; well.wire(on); post.plain = on; root.classList.toggle('wired', on); panel.hidden = !on; xbtn.setAttribute('aria-expanded', on); xbtn.textContent = on ? 'Put the stone back' : 'How it’s built'; dirty = 3;
     clearInterval(ticker); if (on) { stats(); ticker = setInterval(stats, 500); }
   }
   function stats() { const { triangles, calls } = renderer.info.render, c = renderer.domElement; out[0].textContent = fps || 'counting'; out[1].textContent = (solid || triangles).toLocaleString('en'); out[2].textContent = calls; out[3].textContent = `${c.width} × ${c.height}`; }
@@ -131,6 +133,10 @@ function start() {
   addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mx = e.clientX / W - 0.5; my = e.clientY / VH - 0.5; } }, { passive: true });
   addEventListener('resize', layout);
   document.fonts?.ready.then(layout);
+
+  // The lens follows the subject: the name, then each screen, then the sky.
+  const subject = new THREE.Vector3(), aim = i => { if (i > stops.length + 1) return 60; const c = cloths[Math.min(i, stops.length) - 1]; if (c) subject.copy(c.group.position); else subject.set(0, 5, -66); return Math.max(2, -subject.applyMatrix4(cam.matrixWorldInverse).z); };
+  function focusOn() { cam.updateMatrixWorld(); const lens = i => i === 0 ? 0.0035 : i > stops.length ? 0.0025 : 0.007; post.focus(lerp(aim(P.i), aim(Math.min(P.i + 1, poses.length - 1)), P.t), lerp(lens(P.i), lens(P.i + 1), P.t) * (1 - P.push)); }
 
   function frame(now) {
     if (stopped) return; requestAnimationFrame(frame);
@@ -154,14 +160,14 @@ function start() {
     if (P.i === stops.length) drawFrame(Math.round(band(0.1, 0.95, P.hold) * (FRAMES - 1))); else drawFrame(P.i < stops.length ? 0 : FRAMES - 1);
     tiptoe(Math.abs(P.i + P.t - (stops.length - 1)) < 0.6);
     well.update(reduced ? 0 : now / 1000, y, P.i > stops.length || (P.i === stops.length && (portrait || P.t > 0.25))); well.lamps.material.uniforms.uPx.value = renderer.getPixelRatio() * VH / 900;
-    renderer.info.reset(); renderer.render(scene, cam); if (!xray && !dirty) solid = renderer.info.render.triangles; ui(sy);
-    // Step resolution down if this device cannot keep up.
+    focusOn(); renderer.info.reset(); post.render(); if (!xray && !dirty) solid = renderer.info.render.triangles; ui(sy);
+    // If this device cannot keep up, draw fewer pixels, then leave out contact shadows and focus, then fewer pixels again.
     if (began && now - began > 3400 && gap < 400) { // a longer gap is a paused tab, not a slow device
-      slow += dt; if (++count === 40) { if (slow / 40 > 0.0215 && dpr > floor) { dpr = Math.max(floor, dpr * 0.85); renderer.setPixelRatio(dpr); renderer.setSize(W, VH, false); } fps = Math.round(40 / slow); root.dataset.fps = fps; slow = count = 0; } }
+      slow += dt; if (++count === 40) { if (slow / 40 > 0.0215 && (dpr > floor || post.full)) { if (post.full && dpr <= Math.max(floor, 0.95)) post.full = false; else { dpr = Math.max(floor, dpr * 0.85); resize(); } } fps = Math.round(40 / slow); root.dataset.fps = fps; slow = count = 0; } }
   }
 
   layout(); renderer.shadowMap.needsUpdate = true;
-  const ready = Promise.all([...wait.map(t => new Promise(r => { const c = () => t.image ? r() : setTimeout(c, 60); c(); })), Promise.all([well.terrain, well.models, well.maps, light.catch(() => { })]).then(() => renderer.compileAsync(scene, cam)).catch(() => { })]);
+  const ready = Promise.all([...wait.map(t => new Promise(r => { const c = () => t.image ? r() : setTimeout(c, 60); c(); })), Promise.all([well.terrain, well.models, well.maps, light.catch(() => { })]).then(() => { renderer.setRenderTarget(post.target); const c = renderer.compileAsync(scene, cam); renderer.setRenderTarget(null); return c; }).catch(() => { })]);
   const opened = Promise.race([ready, new Promise(r => setTimeout(r, 7000))]).then(() => new Promise(done => requestAnimationFrame(t => { last = t; frame(t); requestAnimationFrame(t2 => { began = t2; root.classList.add('ready'); done(); }); })));
   $('#gl').addEventListener('webglcontextlost', e => { e.preventDefault(); fallback(); });
 

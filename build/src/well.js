@@ -100,9 +100,9 @@ export function buildWell(scene, { lowEnd, anisotropy, onChange }) {
   });
 
   const lamps = new THREE.Points(lampGeo, new THREE.ShaderMaterial({
-    uniforms: { uTime: uniforms.uTime, uPx: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: uniforms.uTime, uPx: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, // adds light, leaves the mask in alpha
     vertexShader: `uniform float uTime,uPx; varying float vA; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); mv.xyz*=.985; float d=clamp(-position.y/${DEPTH.toFixed(1)},0.,1.); vA=smoothstep(.24,.5,d)*(.8+.2*sin(uTime*7.+position.x*3.+position.z)); gl_PointSize=min(uPx*1000./-mv.z,uPx*110.); gl_Position=projectionMatrix*mv; }`,
-    fragmentShader: `varying float vA; void main(){ vec2 p=(gl_PointCoord-.5)*2.; float d=length(p); float halo=pow(max(1.-d,0.),2.6)*.5; gl_FragColor=vec4(vec3(1.,.42,.1)*halo*vA,1.); }`,
+    fragmentShader: `varying float vA; void main(){ vec2 p=(gl_PointCoord-.5)*2.; float d=length(p); float halo=pow(max(1.-d,0.),2.6)*.5; gl_FragColor=vec4(vec3(1.,.30,.05)*halo*vA,1.); }`,
   })); lamps.frustumCulled = false; scene.add(lamps);
 
   // Water: planar reflection bent by moving noise.
@@ -154,7 +154,7 @@ export function buildWell(scene, { lowEnd, anisotropy, onChange }) {
 export function buildCloth(w, h, texture) {
   const g = new THREE.Group(), u = { map: { value: texture }, uReveal: { value: 0 }, uTime: uniforms.uTime, uSize: { value: new THREE.Vector2(w, h) }, uGlow: { value: 1 }, uFlat: { value: 0 }, uVideo: { value: 0 } };
   const cloth = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 48, 28), new THREE.ShaderMaterial({
-    uniforms: u, side: THREE.DoubleSide, transparent: true,
+    uniforms: u, side: THREE.DoubleSide, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, // alpha 0 tells post.js to keep the screenshot's own colours
     vertexShader: `uniform float uReveal,uTime,uFlat; uniform vec2 uSize; varying vec2 vUv; varying float vS;
       void main(){ vUv=uv; float d=1.-uv.y; float e=min(d,uReveal); vec3 p=position; p.y=uSize.y*.5-e*uSize.y;
         float amp=.20*d*(1.-uFlat); float ph=uv.x*5.5+d*2.2-uTime*1.15; p.z+=sin(ph)*amp+sin(uv.x*13.-uTime*1.7)*amp*.22; vS=cos(ph)*amp;

@@ -5,6 +5,7 @@ import { parseLines, minutes } from './src/roster.js';
 
 import { ShaderChunk } from 'three';
 import { softShadows } from './src/light.js';
+import { maskTone } from './src/post.js';
 const root = new URL('../site/', import.meta.url), read = p => readFileSync(new URL(p, root), 'utf8');
 const airports = JSON.parse(readFileSync(new URL('src/airports.json', import.meta.url), 'utf8'));
 const pages = ['index.html', ...readdirSync(new URL('work/', root), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => `work/${d.name}/index.html`)];
@@ -39,4 +40,8 @@ test('every local link and file on every page exists', () => {
 test('the soft shadow filter still fits the installed three.js', () => {
   const chunk = ShaderChunk.shadowmap_pars_fragment, soft = softShadows(chunk);
   assert.notEqual(soft, chunk); assert.equal(soft.match(/wu\[\d\] \* wv/g).length, 9); assert.equal(soft.match(/directionalShadowMap/g).length, chunk.match(/directionalShadowMap/g).length);
+});
+
+test('film tone mapping still skips the project screens', async () => {
+  const { OutputShader } = await import('three/examples/jsm/shaders/OutputShader.js'); assert.notEqual(maskTone(OutputShader.fragmentShader), OutputShader.fragmentShader);
 });

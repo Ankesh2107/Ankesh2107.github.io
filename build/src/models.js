@@ -26,7 +26,7 @@ export async function addProps(scene, { uniforms, stone, lamps, glow, random: r 
   }
 
   // Lamps, batched by neighbourhood so the ones out of view cost nothing.
-  const clay = mapped('rock', { vertexColors: true, side: THREE.DoubleSide, color: new THREE.Color(1.7, 2.1, 2.6), metalness: 0, roughness: 0.8, emissive: '#ff7a24', emissiveIntensity: 0.08 }, [1.2, 1.2]), fire = new THREE.MeshStandardMaterial({ color: '#000000', roughness: 1, emissive: '#ffc765', toneMapped: false }), sets = new Map(), tips = [], tip = new THREE.Vector3(); mats.push(clay, fire);
+  const clay = mapped('rock', { vertexColors: true, side: THREE.DoubleSide, color: new THREE.Color(1.7, 2.1, 2.6), metalness: 0, roughness: 0.8, emissive: '#ff7a24', emissiveIntensity: 0.08 }, [1.2, 1.2]), fire = new THREE.MeshStandardMaterial({ color: '#000000', roughness: 1, emissive: '#ff9a3c', emissiveIntensity: 5 }), sets = new Map(), tips = [], tip = new THREE.Vector3(); mats.push(clay, fire);
   for (let i = 0; i < lamps.length; i += 3) { const [x, y, z] = lamps.slice(i, i + 3), key = Math.floor((Math.atan2(z, x) / Math.PI + 1) * 3.999) * 10 + Math.floor(-y / 17); if (!sets.has(key)) sets.set(key, []); sets.get(key).push([x, y, z]); }
   for (const set of sets.values()) {
     const a = new THREE.InstancedMesh(geo.lamp, clay, set.length), b = new THREE.InstancedMesh(geo.flame, fire, set.length);

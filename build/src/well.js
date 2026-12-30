@@ -81,7 +81,7 @@ export function buildWell(scene, { lowEnd, anisotropy, onChange }) {
   const lampGeo = new THREE.BufferGeometry(), ground = new THREE.Group(), wires = new THREE.Group(); wires.visible = false; scene.add(ground, wires);
   const terrain = new Promise((done, fail) => {
     const w = new Worker(new URL('rock.js' + new URL(import.meta.url).search, document.baseURI), { type: 'module' });
-    w.onerror = fail; w.onmessage = ({ data: { sectors, cols, rows, lamps } }) => {
+    w.onerror = fail; w.onmessage = ({ data: { sectors, cols, rows, lamps, grass } }) => {
       const ix = new Uint16Array((cols - 1) * (rows - 1) * 6); let q = 0;
       for (let j = 0; j < rows - 1; j++) for (let c = 0; c < cols - 1; c++) { const a = j * cols + c, b = a + 1, d = a + cols, e = d + 1; if ((j + c) & 1) ix.set([a, b, d, b, e, d], q); else ix.set([a, b, e, a, e, d], q); q += 6; }
       const index = new THREE.BufferAttribute(ix, 1), wx = [], S = 4;
@@ -94,7 +94,7 @@ export function buildWell(scene, { lowEnd, anisotropy, onChange }) {
         const wg = new THREE.BufferGeometry(); wg.setIndex(wireIndex); for (const k of ['position', 'normal', 'info']) wg.setAttribute(k, g.attributes[k]);
         wires.add(new THREE.LineSegments(wg, rock));
       }
-      lampGeo.setAttribute('position', new THREE.Float32BufferAttribute(lamps, 3)); w.terminate(); onChange(); done(lamps);
+      lampGeo.setAttribute('position', new THREE.Float32BufferAttribute(lamps, 3)); w.terminate(); onChange(); done({ lamps, grass });
     };
     w.postMessage(lowEnd ? { around: 576, up: 300 } : { around: 896, up: 400 });
   });
@@ -139,7 +139,7 @@ export function buildWell(scene, { lowEnd, anisotropy, onChange }) {
 
   let wired = false, props; const paint = stone({ color: '#dd3f17', scale: 0.12, roughness: 0.72, bump: 0.7 }), carved = stone({ color: '#d08a5c', scale: 0.3, roughness: 0.95 });
   // The page works without the models, so a failed download only leaves the canyon empty.
-  const models = terrain.then(spots => addProps(scene, { uniforms, stone: carved, lamps: spots, glow: lampGeo, random: r })).then(p => { props = p; if (wired) p.wire(true); onChange(); }).catch(e => console.warn('Models did not load', e));
+  const models = terrain.then(({ lamps, grass }) => addProps(scene, { uniforms, stone: carved, lamps, grass, glow: lampGeo, random: r })).then(p => { props = p; if (wired) p.wire(true); onChange(); }).catch(e => console.warn('Models did not load', e));
   return {
     rock, paint, water, lamps, terrain, models, maps,
     wire(on) { paint.wireframe = carved.wireframe = on; ground.visible = !on; wires.visible = on; props?.wire(on); uniforms.uWire.value = on ? 1 : 0; sky.visible = !on; wired = on; },
@@ -152,12 +152,12 @@ export function buildWell(scene, { lowEnd, anisotropy, onChange }) {
 
 // A cloth screen on a rod that unrolls as the visitor arrives.
 export function buildCloth(w, h, texture) {
-  const g = new THREE.Group(), u = { map: { value: texture }, uReveal: { value: 0 }, uTime: uniforms.uTime, uSize: { value: new THREE.Vector2(w, h) }, uGlow: { value: 1 }, uFlat: { value: 0 }, uVideo: { value: 0 } };
+  const g = new THREE.Group(), u = { map: { value: texture }, uReveal: { value: 0 }, uTime: uniforms.uTime, uSize: { value: new THREE.Vector2(w, h) }, uGlow: { value: 1 }, uFlat: { value: 0 }, uSwing: { value: 0 }, uWind: { value: 1 }, uVideo: { value: 0 } };
   const cloth = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 48, 28), new THREE.ShaderMaterial({
     uniforms: u, side: THREE.DoubleSide, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, // alpha 0 tells post.js to keep the screenshot's own colours
-    vertexShader: `uniform float uReveal,uTime,uFlat; uniform vec2 uSize; varying vec2 vUv; varying float vS;
+    vertexShader: `uniform float uReveal,uTime,uFlat,uSwing,uWind; uniform vec2 uSize; varying vec2 vUv; varying float vS;
       void main(){ vUv=uv; float d=1.-uv.y; float e=min(d,uReveal); vec3 p=position; p.y=uSize.y*.5-e*uSize.y;
-        float amp=.20*d*(1.-uFlat); float ph=uv.x*5.5+d*2.2-uTime*1.15; p.z+=sin(ph)*amp+sin(uv.x*13.-uTime*1.7)*amp*.22; vS=cos(ph)*amp;
+        float amp=.20*d*(1.-uFlat)*uWind; p.z+=uSwing*d*d; float ph=uv.x*5.5+d*2.2-uTime*1.15; p.z+=sin(ph)*amp+sin(uv.x*13.-uTime*1.7)*amp*.22; vS=cos(ph)*amp;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`,
     fragmentShader: `uniform sampler2D map; uniform float uReveal,uGlow,uVideo; uniform vec2 uSize; varying vec2 vUv; varying float vS;
       void main(){ if(1.-vUv.y>uReveal+.002) discard; vec2 b=min(vUv,1.-vUv)*uSize; vec2 px=fwidth(vUv*uSize); float edge=1.-min(smoothstep(.13-px.x,.13+px.x,b.x),smoothstep(.13-px.y,.13+px.y,b.y)); float rim=smoothstep(0.,px.x*1.5,b.x); vec2 iuv=(vUv-.13/uSize)/(1.-.26/uSize);
@@ -171,5 +171,5 @@ export function buildCloth(w, h, texture) {
   const rod = new THREE.Mesh(cy, brass); rod.rotation.z = Math.PI / 2; rod.scale.set(0.11, w + 1.2, 0.11); rod.position.y = h / 2 + 0.05; g.add(rod);
   for (const s of [-1, 1]) { const rope = new THREE.Mesh(cy, brass); rope.scale.set(0.03, 4, 0.03); rope.position.set(s * w * 0.42, h / 2 + 2, 0); g.add(rope); }
   const roll = new THREE.Mesh(cy, mapped('linen', { color: new THREE.Color(2.6, 0.72, 0.12), metalness: 0, emissive: '#4a1602' }, [2, 10])); roll.rotation.z = Math.PI / 2; g.add(roll);
-  return { group: g, u, set(rev) { u.uReveal.value = rev; const rad = 0.09 + 0.34 * Math.sqrt(1 - rev); roll.scale.set(rad, w + 0.04, rad); roll.position.set(0, h / 2 - rev * h, 0.05); } };
+  return { group: g, u, set(rev, swing = 0, wind = 1) { u.uReveal.value = rev; u.uSwing.value = swing; u.uWind.value = wind; const rad = 0.09 + 0.34 * Math.sqrt(1 - rev); roll.scale.set(rad, w + 0.04, rad); roll.position.set(0, h / 2 - rev * h, 0.05 + swing * rev * rev); } };
 }

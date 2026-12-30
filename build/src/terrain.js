@@ -97,6 +97,19 @@ export function buildTerrain({ around, up }) {
       for (let e = -5; e <= 5; e++) bins[(b + e + 64) % 64].push(lamp);
     }
   }
+  // Grass takes root in patches: on ledges flat enough to hold soil, and on the sand along the rim.
+  const grass = [], many = around > 700 ? 1 : 0.45, clear = [[-74, -70], [76, -66], [-72, 16], [73, 22], [-88, -26], [90, -22]];
+  for (let tries = 0, left = 620 * many; tries < 60000 && left > 0; tries++) {
+    const i = 1 + Math.floor(r() * full), j = 6 + Math.floor(r() * (kWall - 20)), k = (j + 1) * W + i, x = cx(k), y = cy(k), z = cz(k); if (y < WATER_Y + 2.5 || y > -2) continue;
+    const dy = cy(k + W) - cy(k - W), out = Math.hypot(cx(k + W), cz(k + W)) - Math.hypot(cx(k - W), cz(k - W)); if (out <= 0 || out / Math.hypot(dy, out) < 0.7 || n3(x * 0.09, y * 0.2, z * 0.09) < 0.05) continue;
+    let free = true; for (let l = 0; l < lamps.length && free; l += 3) free = Math.hypot(lamps[l] - x, lamps[l + 1] - y, lamps[l + 2] - z) > 1.5;
+    if (free) { grass.push(x, y, z); left--; }
+  }
+  for (let tries = 0, left = 460 * many; tries < 20000 && left > 0; tries++) {
+    const a = r() * Math.PI * 2, o = outline(a), R = wall(a, 0)[0] + 5.5 * o + 1 + r() * r() * 42, x = Math.cos(a) * R, z = Math.sin(a) * R;
+    if (n2(x * 0.06 + 7, z * 0.06) < 0.1 || (Math.abs(x) < 54 && z < -59 && z > -72) || clear.some(([u, v]) => Math.hypot(u - x, v - z) < 7)) continue;
+    grass.push(x, dune(x, z), z); left--;
+  }
   function glow(x, y, z, nx, ny, nz, bin) {
     let v = 0;
     for (const l of bins[bin]) { const dy = l[1] + 0.75 - y; if (dy > 7 || dy < -9) continue; const dx = l[0] * 0.985 - x, dz = l[2] * 0.985 - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > 90) continue; v += (0.35 + 0.65 * Math.max(0, (dx * nx + dy * ny + dz * nz) / Math.sqrt(d2))) / (0.5 + d2 * 0.42) * (1 - d2 / 90); }
@@ -118,5 +131,5 @@ export function buildTerrain({ around, up }) {
     }
     sectors.push({ pos, nor, info }); transfer.push(pos.buffer, nor.buffer, info.buffer);
   }
-  return { sectors, cols, rows, lamps, transfer };
+  return { sectors, cols, rows, lamps, grass: new Float32Array(grass), transfer };
 }

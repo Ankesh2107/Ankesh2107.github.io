@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { buildLight } from './light.js';
 import { buildPost } from './post.js';
+import { Spring, gust } from './motion.js';
 import { buildWell, buildName, buildCloth, shared, H, half, WATER_Y } from './well.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const root = document.documentElement, reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
-const smooth = t => t * t * t * (t * (t * 6 - 15) + 10), band = (a, b, v) => clamp((v - a) / (b - a));
+const ease = t => t * t * (3 - 2 * t), smooth = t => t * t * t * (t * (t * 6 - 15) + 10), band = (a, b, v) => clamp((v - a) / (b - a));
 
 const stops = $$('.stop'), film = $('.stop.film'), FRAMES = 110;
 let renderer, stopped = false;
@@ -25,7 +26,7 @@ function start() {
   const well = buildWell(scene, { lowEnd, anisotropy: renderer.capabilities.getMaxAnisotropy(), onChange() { dirty = 3; renderer.shadowMap.needsUpdate = true; } });
   let name = buildName(well.paint, portrait); scene.add(name);
   const post = buildPost(renderer, scene, cam, { lowEnd }), resize = () => { renderer.setPixelRatio(dpr); renderer.setSize(W, VH, false); post.setSize(W, VH, dpr); };
-  if (location.search === '?perf') window.__scene = scene, window.__post = post, window.__perf = n => { const gl = renderer.getContext(), px = new Uint8Array(4), t = performance.now(); for (let i = 0; i < n; i++) { post.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return +((performance.now() - t) / n).toFixed(1); };
+  if (location.search === '?perf') window.__scene = scene, window.__post = post, window.__ride = () => ({ sy, scrollY, tilt: bank.value, look: lookX.value, roll: cloths.map(c => +c.roll.value.toFixed(3)), swing: cloths.map(c => +c.swing.value.toFixed(3)) }), window.__perf = n => { const gl = renderer.getContext(), px = new Uint8Array(4), t = performance.now(); for (let i = 0; i < n; i++) { post.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return +((performance.now() - t) / n).toFixed(1); };
 
   // ---- cloth screens ----
   const loader = new THREE.TextureLoader(), prep = t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t; };
@@ -40,7 +41,7 @@ function start() {
     if (isFilm) tex = filmTex; else { tex = prep(loader.load($('img', el).getAttribute('src'))); if (i < 2) wait.push(tex); }
     const c = buildCloth(w, h, tex), rad = half(tier + (tall ? 2 : 1)) - 2.0, y = -tier * H - (tall ? -0.3 : isFilm ? 0.15 : 0.5) - h / 2;
     c.group.position.set(Math.sin(theta) * rad, y, -Math.cos(theta) * rad); c.group.rotation.y = -theta; c.set(0); scene.add(c.group);
-    return { ...c, w, h, rad, y, theta, tall, el, isFilm, rev: 0 };
+    return { ...c, w, h, rad, y, theta, tall, el, isFilm, roll: new Spring(0), swing: new Spring(0, 0.3, 0.13) };
   });
 
   // ---- camera poses: angle around the well, radius, height, pitch ----
@@ -105,14 +106,14 @@ function start() {
     root.dataset.tone = !xray && P.i === 0 && P.t < 0.32 ? 'light' : 'dark'; 
     root.classList.toggle('in-well', P.i > 0 && P.i <= stops.length && scrollY < indexTop - VH);
     depthEl.textContent = Math.max(0, Math.round(-cam.position.y));
-    hero.style.opacity = 1 - band(0, 0.16, P.i === 0 ? P.t : 1); hero.style.visibility = hero.style.opacity === '0' ? 'hidden' : '';
+    hero.style.opacity = 1 - ease(band(0, 0.16, P.i === 0 ? P.t : 1)); hero.style.visibility = hero.style.opacity === '0' ? 'hidden' : '';
     inners.forEach((el, i) => {
       const n = i + 1; let v = 0;
       if (P.i === n) v = P.t > 0 ? 1 - band(0, 0.12, P.t) : 1; else if (P.i === n - 1) v = band(0.86, 1, P.t);
       if (cloths[i].isFilm) v *= 1 - band(0.05, 0.3, P.push);
-      stops[i].style.setProperty('--v', v.toFixed(3)); el.style.opacity = v; el.style.transform = `translate3d(0,${(1 - v) * 24}px,0)`; el.style.visibility = v < 0.01 ? 'hidden' : '';
+      v = ease(v); stops[i].style.setProperty('--v', v.toFixed(3)); el.style.opacity = v; el.style.transform = `translate3d(0,${(1 - v) * 24}px,0)`; el.style.visibility = v < 0.01 ? 'hidden' : '';
     });
-    const e = P.i > stops.length + 1 ? 1 : P.i === stops.length + 1 ? band(0.8, 1, P.t) : 0; contact.style.opacity = e; contact.style.visibility = e < 0.01 ? 'hidden' : '';
+    const e = P.i > stops.length + 1 ? 1 : P.i === stops.length + 1 ? ease(band(0.8, 1, P.t)) : 0; contact.style.opacity = e; contact.style.visibility = e < 0.01 ? 'hidden' : '';
   }
 
   // ---- how it's built: the same scene as wires, with live numbers ----
@@ -129,7 +130,9 @@ function start() {
   const sampleActive = () => P.t > 0.5 ? P.i + 1 : P.i;
 
   // ---- loop ----
-  const floor = Math.min(dpr, innerWidth < 700 ? 1.2 : 0.75); let sy = scrollY, dirty = 3, mx = 0, my = 0, px = 0, py = 0, last = performance.now(), intro = reduced ? 1 : 0, began = 0, slow = 0, count = 0;
+  const floor = Math.min(dpr, innerWidth < 700 ? 1.2 : 0.75); let sy = scrollY, dirty = 3, mx = 0, my = 0, last = performance.now(), before = null, began = 0, slow = 0, count = 0;
+  // The camera has weight: it takes a moment to get going, coasts to a stop, and leans into a turn.
+  const ride = new Spring(scrollY, 1.7), lookX = new Spring(0, 0.55, 0.85), lookY = new Spring(0, 0.55, 0.85), bank = new Spring(0, 0.8, 0.7), nod = new Spring(0, 0.8, 0.7), arrive = new Spring(reduced ? 1 : 0, 0.3);
   addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mx = e.clientX / W - 0.5; my = e.clientY / VH - 0.5; } }, { passive: true });
   addEventListener('resize', layout);
   document.fonts?.ready.then(layout);
@@ -141,20 +144,29 @@ function start() {
   function frame(now) {
     if (stopped) return; requestAnimationFrame(frame);
     const gap = now - last, dt = Math.min(0.1, gap / 1000); last = now;
-    sy = reduced ? scrollY : Math.abs(scrollY - sy) > VH * 6 ? scrollY : lerp(sy, scrollY, 1 - Math.exp(-dt * 7)); if (Math.abs(scrollY - sy) < 0.3) sy = scrollY;
+    sy = reduced || Math.abs(scrollY - sy) > VH * 6 || (Math.abs(scrollY - sy) < 0.3 && Math.abs(ride.velocity) < 4) ? ride.snap(scrollY) : ride.step(scrollY, dt);
     const below = scrollY > indexTop - 40; root.classList.toggle('below', below); if (below) root.classList.remove('in-well');
     if (sy >= indexTop && !dirty) return; // the well is out of sight
     dirty = Math.max(0, dirty - 1);
-    sample(sy); px = lerp(px, mx, 1 - Math.exp(-dt * 3)); py = lerp(py, my, 1 - Math.exp(-dt * 3));
+    sample(sy); const time = now / 1000;
     let { theta, r, y, pitch, fov, ox, oy } = P;
-    if (intro < 1 && began) { intro = clamp((now - began) / 3200); const k = 1 - Math.pow(1 - intro, 4), h = P.i === 0 ? 1 - P.t : 0; y += (1 - k) * 46 * h; r -= (1 - k) * 26 * h; pitch -= (1 - k) * 0.24 * h; }
-    if (!reduced) { theta += px * 0.05 * (1 - P.push); pitch -= py * 0.03 * (1 - P.push); y += Math.sin(now * 0.0005) * 0.12; }
-    cam.position.set(Math.sin(theta) * r, y, -Math.cos(theta) * r); cam.rotation.set(pitch, -theta, 0, 'YXZ');
+    if (began && arrive.value < 0.9999) { const far = 1 - arrive.step(1, dt), h = P.i === 0 ? 1 - P.t : 0; y += far * 46 * h; r -= far * 26 * h; pitch -= far * 0.24 * h; }
+    let tilt = 0;
+    if (!reduced) {
+      const free = 1 - P.push, moved = before && dt > 0 ? [(theta - before[0]) / dt, (y - before[1]) / dt] : [0, 0]; before = [theta, y];
+      tilt = bank.step(clamp(moved[0] * 0.035, -0.028, 0.028), dt) * free; pitch += (nod.step(clamp(moved[1] * 0.0016, -0.03, 0.03), dt) + Math.sin(time * 0.31 + 2) * 0.0012) * free;
+      theta += (lookX.step(mx, dt) * 0.05 + Math.sin(time * 0.23) * 0.0016) * free; pitch -= lookY.step(my, dt) * 0.03 * free; y += Math.sin(time * 0.37) * 0.07 + Math.sin(time * 0.61 + 1.3) * 0.045;
+    }
+    cam.position.set(Math.sin(theta) * r, y, -Math.cos(theta) * r); cam.rotation.set(pitch, -theta, tilt, 'YXZ');
     cam.fov = fov; cam.setViewOffset(W, VH, ox * W, oy * VH, W, VH); cam.updateProjectionMatrix();
     cloths.forEach((c, i) => {
       const n = i + 1, near = Math.abs(P.i + P.t - n); let goal = near < 0.42 ? 1 : near < 1.5 && P.i + P.t > n ? 1 : 0;
-      c.rev = reduced ? goal : lerp(c.rev, goal, 1 - Math.exp(-dt * (goal ? 2.6 : 5))); if (Math.abs(goal - c.rev) < 0.002) c.rev = goal;
-      c.set(c.rev); c.group.visible = near < 2.6; if (c.isFilm) c.u.uFlat.value = P.push;
+      c.group.visible = near < 2.6; if (c.isFilm) c.u.uFlat.value = P.push;
+      if (reduced) { c.set(goal); return; } if (!c.group.visible) { c.set(c.roll.snap(goal), c.swing.snap(0)); return; }
+      // The roll drops, reaches the end of its cloth, bounces a little and sets the whole sheet swinging. The wind does the rest.
+      const { roll, swing } = c; roll.hz = goal ? 0.6 : 1; roll.damping = goal ? 0.72 : 1; roll.step(goal, dt);
+      if (roll.value > 1) { if (roll.velocity > 0.05) swing.velocity += roll.velocity * 0.9; roll.value = 1; roll.velocity *= -0.25; } if (roll.value < 0) roll.snap(0);
+      const g = gust(c.group.position.x, c.group.position.z, time); swing.step((g - 0.65) * 0.5, dt); c.set(roll.value, swing.value * (1 - P.push), 0.55 + 0.7 * g);
     });
     if (P.i + P.t > stops.length - 3) loadFrames();
     if (P.i === stops.length) drawFrame(Math.round(band(0.1, 0.95, P.hold) * (FRAMES - 1))); else drawFrame(P.i < stops.length ? 0 : FRAMES - 1);
@@ -172,7 +184,7 @@ function start() {
   $('#gl').addEventListener('webglcontextlost', e => { e.preventDefault(); fallback(); });
 
   // Links into the well need a place on the camera's path, not the top of a section.
-  function jump(top) { scrollTo({ top, behavior: 'instant' }); sy = scrollY; dirty = 3; }
+  function jump(top) { scrollTo({ top, behavior: 'instant' }); sy = ride.snap(scrollY); before = null; dirty = 3; }
   function go(hash) {
     const el = hash.length > 1 && document.getElementById(hash.slice(1)); if (!el || stopped) return false;
     const top = el.getBoundingClientRect().top + scrollY;

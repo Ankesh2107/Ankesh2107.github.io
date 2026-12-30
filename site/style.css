@@ -1,5 +1,5 @@
 @font-face { font-family: "Anek Latin"; src: url(assets/fonts/anek-latin-latin-standard-normal.woff2) format("woff2"); font-weight: 100 800; font-stretch: 75% 125%; font-display: swap; }
-:root {
+:root { --ease: cubic-bezier(.22, 1, .36, 1);
   --ink: #26143a; --paper: #fff2df; --marigold: #ffa52e; --jade: #06302f; --jade-2: #0c4541; --line: rgb(255 242 223 / .2);
   --pad: clamp(1.25rem, 3.6vw, 3.5rem); --fg: var(--paper); color-scheme: dark;
 }
@@ -28,7 +28,7 @@ h1, h2, h3 { font-weight: 800; font-stretch: 125%; line-height: .98; letter-spac
 /* header */
 header { position: fixed; z-index: 21; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 1.1rem var(--pad); color: var(--fg); transition: color .5s; pointer-events: none; }
 header a { white-space: nowrap; pointer-events: auto; text-decoration: none; font-weight: 600; padding: .6rem 0; }
-header a { transition: background .4s; }
+header a { transition: background .5s var(--ease); }
 header a:hover { text-decoration: underline; }
 [data-tone=dark]:not(.below) header a { background: rgb(38 20 58 / .92); padding: .5rem .8rem; }
 [data-tone=dark]:not(.below) header nav { gap: .4rem; }
@@ -40,7 +40,7 @@ header nav { display: flex; gap: clamp(1rem, 2.2vw, 2.2rem); }
 .gauge { position: fixed; z-index: 9; right: var(--pad); top: 50%; translate: 0 -50%; list-style: none; padding: 0; opacity: 0; visibility: hidden; transition: opacity .4s, visibility .4s; }
 .in-well .gauge { opacity: 1; visibility: visible; }
 .gauge a { display: flex; justify-content: flex-end; align-items: center; gap: .75rem; height: 2rem; text-decoration: none; font-size: .9rem; font-weight: 500; }
-.gauge a::after { content: ""; width: 1rem; height: 2px; background: currentColor; opacity: .6; transition: width .3s, background .3s, opacity .3s; }
+.gauge a::after { content: ""; width: 1rem; height: 2px; background: currentColor; opacity: .6; transition: width .5s var(--ease), background .5s var(--ease), opacity .5s var(--ease); }
 .gauge span { opacity: 0; transition: opacity .2s; background: var(--ink); padding: .1rem .5rem; }
 .gauge a:hover span, .gauge a:focus-visible span { opacity: 1; }
 .gauge a:hover::after, .gauge [aria-current]::after { width: 2.25rem; background: var(--marigold); opacity: 1; }
@@ -56,7 +56,7 @@ main { position: relative; }
 .hero-copy .facts { margin-top: .5rem; color: #ffd9a8; }
 .hero-copy .acts { background: none; flex: none; display: flex; gap: .5rem; }
 .hero-copy .go.alt { background: var(--ink); color: var(--paper); } .hero-copy .go.alt:hover { background: #4a2a6b; }
-.hero-copy .go { flex: none; background: var(--marigold); color: var(--ink); text-decoration: none; font-weight: 700; padding: .95rem 1.35rem; transition: background .25s; }
+.hero-copy .go { flex: none; background: var(--marigold); color: var(--ink); text-decoration: none; font-weight: 700; padding: .95rem 1.35rem; transition: background .35s var(--ease); }
 .hero-copy .go:hover { background: #ffc061; }
 
 /* project stops */
@@ -85,7 +85,7 @@ main { position: relative; }
 .end { color: var(--ink); max-width: 46rem; }
 .end h2 { font-size: clamp(2.6rem, 6.4vw, 6.4rem); }
 .end p { font-size: clamp(1.1rem, 1.5vw, 1.35rem); font-weight: 500; margin: 1.2rem auto 1.8rem; max-width: 32rem; }
-.btn { display: inline-block; background: var(--ink); color: var(--paper); padding: 1rem 1.5rem; text-decoration: none; font-weight: 700; transition: background .25s; margin: .25rem; }
+.btn { display: inline-block; background: var(--ink); color: var(--paper); padding: 1rem 1.5rem; text-decoration: none; font-weight: 700; transition: background .35s var(--ease); margin: .25rem; }
 .btn:hover { background: #4a2a6b; }
 
 /* index, below the water line */
@@ -108,7 +108,7 @@ main { position: relative; }
 .sheet { position: relative; overflow: hidden; flex: 1; border-top: 2px solid var(--ink); }
 .sheet textarea { display: block; width: 100%; height: 100%; min-height: 25.5rem; border: 0; padding: .8rem 1.2rem; background: none; color: inherit; resize: none; font: 500 .86rem/1.65rem ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre; position: relative; }
 .sheet textarea:focus-visible { outline-offset: -3px; outline-color: #c23a12; }
-.bar { position: absolute; left: 0; right: 0; top: .8rem; height: 1.65rem; background: #ffd08a; opacity: 0; transition: transform .12s linear, opacity .2s; } .bar.on { opacity: 1; }
+.bar { position: absolute; left: 0; right: 0; top: .8rem; height: 1.65rem; background: #ffd08a; opacity: 0; transition: transform .3s var(--ease), opacity .2s; } .bar.on { opacity: 1; }
 .logbook { background: #e9f1e4; overflow-x: auto; } .logbook table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .logbook th { text-align: left; font-weight: 600; font-size: .92rem; } .logbook :is(td, th) { padding: 0 .55rem; height: 3.1rem; white-space: nowrap; border-right: 1px solid #b7cdb4; border-bottom: 1px solid #b7cdb4; }
 .logbook :is(td, th):first-child { padding-left: 1.2rem; } .logbook :is(td, th):last-child { border-right: 0; }

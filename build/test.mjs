@@ -5,6 +5,8 @@ import { parseLines, minutes } from './src/roster.js';
 
 import { ShaderChunk } from 'three';
 import { softShadows } from './src/light.js';
+import { Spring } from './src/motion.js';
+import { buildTerrain, WATER_Y } from './src/terrain.js';
 import { maskTone } from './src/post.js';
 const root = new URL('../site/', import.meta.url), read = p => readFileSync(new URL(p, root), 'utf8');
 const airports = JSON.parse(readFileSync(new URL('src/airports.json', import.meta.url), 'utf8'));
@@ -44,4 +46,17 @@ test('the soft shadow filter still fits the installed three.js', () => {
 
 test('film tone mapping still skips the project screens', async () => {
   const { OutputShader } = await import('three/examples/jsm/shaders/OutputShader.js'); assert.notEqual(maskTone(OutputShader.fragmentShader), OutputShader.fragmentShader);
+});
+
+test('springs land in the same place at any frame rate', () => {
+  const run = (fps, damping) => { const s = new Spring(0, 1.7, damping); let peak = 0; for (let i = 0; i < fps; i++) peak = Math.max(peak, s.step(1, 1 / fps)); return [s.value, peak]; };
+  for (const damping of [0.13, 0.72, 1]) assert.ok(Math.abs(run(20, damping)[0] - run(144, damping)[0]) < 1e-9);
+  assert.ok(run(144, 1)[1] <= 1); assert.ok(run(144, 0.72)[1] > 1.02);
+  const stall = new Spring(0, 3, 0.13); for (let i = 0; i < 50; i++) stall.step(1, 5); assert.ok(Math.abs(stall.value - 1) < 0.01);
+});
+
+test('the canyon grows its lamps and grass in the open', () => {
+  const { lamps, grass } = buildTerrain({ around: 576, up: 300 });
+  assert.ok(lamps.length / 3 > 150, 'lamps'); assert.ok(grass.length / 3 > 300, `grass ${grass.length / 3}`); assert.ok(grass.every(Number.isFinite));
+  for (let i = 1; i < grass.length; i += 3) assert.ok(grass[i] > WATER_Y + 2);
 });

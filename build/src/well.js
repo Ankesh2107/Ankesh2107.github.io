@@ -1,18 +1,13 @@
-// The stepwell: geometry, stone shading, lamps, water, birds, cloth screens.
+// The canyon: rock shading, lamps, water, models, cloth screens. Its shape comes from terrain.js.
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import letters from '../letters.json';
+import { addProps } from './models.js';
 
-export const H = 3.2;          // height of one tier
-export const T = 1.9;          // how far each tier steps in
-export const S0 = 54;          // half width at ground level
-export const TIERS = 21;
-export const DEPTH = TIERS * H;
-export const WATER_Y = -20 * H - 1.6;
-export const half = i => S0 - i * T;
-const MOD = 6.6, STEPS = 6, STEP_W = MOD / 2 / STEPS, PROTRUDE = 1.25;
+import { H, S0, WATER_Y, half } from './terrain.js';
+export { H, WATER_Y, half };
 
-const STONE = new THREE.Color('#d49a78');
+const DEPTH = -WATER_Y, STONE = new THREE.Color('#ffffff');
 const uniforms = { uTime: { value: 0 }, uNoise: { value: null }, uSky: { value: new THREE.Color('#f1c9a8') }, uWire: { value: 0 } };
 export const shared = uniforms;
 
@@ -37,49 +32,73 @@ function noiseTexture() {
   return t;
 }
 
-export function stoneMaterial(color = STONE) {
+// One material for the ground and for the painted name. `rock` adds the coloured layers and baked light.
+export function stoneMaterial(color = STONE, rock = false) {
   const m = new THREE.MeshLambertMaterial({ color });
+  if (rock) m.defines = { ROCK: 1 };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;\n#ifdef ROCK\nattribute vec3 info; varying vec3 vInfo;\n#endif')
       .replace('#include <project_vertex>', `#include <project_vertex>
-        vec4 wq = vec4(transformed, 1.0); vec3 wn = objectNormal;
-        #ifdef USE_INSTANCING
-          wq = instanceMatrix * wq; wn = mat3(instanceMatrix) * wn;
-        #endif
-        vWp = (modelMatrix * wq).xyz; vWn = normalize(mat3(modelMatrix) * wn);`);
+        vWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * objectNormal);
+        #ifdef ROCK
+          vInfo = info;
+        #endif`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vWp; varying vec3 vWn; uniform sampler2D uNoise; uniform vec3 uSky; uniform float uTime, uWire;`)
+        varying vec3 vWp; varying vec3 vWn; uniform sampler2D uNoise; uniform vec3 uSky; uniform float uTime, uWire;
+        #ifdef ROCK
+          varying vec3 vInfo;
+        #endif
+        float tri(vec3 p, vec3 w){ return texture2D(uNoise, p.zy).r * w.x + texture2D(uNoise, p.xz).r * w.y + texture2D(uNoise, p.xy).r * w.z; }
+        float gRelief; vec3 gBlend;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        vec3 an = abs(vWn);
-        vec2 suv = an.y > 0.6 ? vWp.xz : (an.x > an.z ? vWp.zy : vWp.xy);
-        float n1 = texture2D(uNoise, suv * 0.021).r, n2 = texture2D(uNoise, suv * 0.17 + 0.3).r, n3 = texture2D(uNoise, suv * 0.9).r;
-        float grain = 0.62 + 0.36 * n1 + 0.30 * n2 + 0.16 * n3;
-        diffuseColor.rgb *= grain;
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, 0.86, 0.78), smoothstep(0.45, 0.8, n1));
-        float tierH = fract(-vWp.y / ${H.toFixed(2)});
-        float below = step(vWp.y, -0.01);
-        float side = 1.0 - smoothstep(0.4, 0.7, an.y);
-        float course = smoothstep(0.03, 0.0, abs(fract(vWp.y / 0.533) - 0.5) - 0.47);
-        diffuseColor.rgb *= 1.0 - side * (1.0 - course) * 0.22;
-        diffuseColor.rgb *= 1.0 - below * side * 0.42 * smoothstep(0.15, 1.0, tierH);
-        float damp = smoothstep(${(WATER_Y + 5).toFixed(2)}, ${WATER_Y.toFixed(2)}, vWp.y + n2 * 2.0);
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.32, 0.46, 0.36), damp);`)
+        vec3 bw = pow(abs(normalize(vWn)), vec3(4.0)); bw /= bw.x + bw.y + bw.z; gBlend = bw;
+        float near = 1.0 - smoothstep(18.0, 95.0, length(vWp - cameraPosition));
+        vec3 sharp = bw.y > 0.55 ? vWp.xzy : bw.x > bw.z ? vWp.zyx : vWp.xyz;
+        float n1 = texture2D(uNoise, sharp.xy * 0.021 + sharp.z * 0.013).r, n2 = tri(vWp * 0.16 + 0.3, bw), n3 = near > 0.0 ? mix(0.5, textureGrad(uNoise, sharp.xy * 0.75, dFdx(vWp.xy) * 0.75, dFdy(vWp.xy) * 0.75).r, near) : 0.5;
+        #ifdef ROCK
+          float b = vInfo.x + (n2 - 0.5) * 0.9, sand = smoothstep(-5.5, 0.5, vWp.y) * smoothstep(0.35, 0.8, vWn.y);
+          float w1 = texture2D(uNoise, vec2(b * 0.021, 0.37)).r, w2 = texture2D(uNoise, vec2(b * 0.093, 0.71)).r, w3 = texture2D(uNoise, vec2(b * 0.41, 0.13)).r;
+          vec3 rockC = mix(vec3(0.50, 0.150, 0.070), vec3(0.80, 0.375, 0.165), smoothstep(0.25, 0.7, w1));
+          rockC = mix(rockC, vec3(0.93, 0.62, 0.36), smoothstep(0.56, 0.80, w2) * 0.75);
+          rockC = mix(rockC, vec3(0.34, 0.095, 0.075), smoothstep(0.44, 0.22, w2) * 0.6);
+          float w4 = texture2D(uNoise, vec2(b * 1.3 + n1 * 0.2, 0.55)).r; rockC *= 0.90 + 0.2 * w4; rockC *= 0.86 + 0.28 * w3;
+          float varnish = smoothstep(0.55, 0.8, texture2D(uNoise, vec2((vWp.x + vWp.z) * 0.035, vWp.y * 0.007)).r) * (1.0 - bw.y);
+          rockC *= 1.0 - 0.35 * varnish;
+          float blow = texture2D(uNoise, vWp.xz * 0.018).r;
+          vec2 dir = vec2(0.52, 0.85); float rp = sin(dot(vWp.xz, dir) * 5.2 + blow * 26.0 + n2 * 2.5);
+          float ripple = rp * near * smoothstep(0.75, 0.97, vWn.y);
+          vec3 sandC = mix(vec3(0.74, 0.37, 0.175), vec3(0.88, 0.545, 0.31), n1) * (1.0 + ripple * 0.05);
+          diffuseColor.rgb *= mix(rockC, sandC, sand) * (0.86 + 0.20 * n2 + 0.08 * n3);
+          gRelief = mix(w3 * 0.24 + w4 * 0.10 + n2 * 0.12 + n3 * 0.022, ripple * 0.018 + n3 * 0.012, sand);
+          float damp = smoothstep(${(WATER_Y + 5).toFixed(2)}, ${WATER_Y.toFixed(2)}, vWp.y + n2 * 2.0);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.32, 0.46, 0.38), damp);
+        #else
+          diffuseColor.rgb *= 0.74 + 0.22 * n1 + 0.24 * n2 + 0.12 * n3; gRelief = n2 * 0.12 + n3 * 0.05;
+        #endif`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition); float hx = dFdx(gRelief), hy = dFdy(gRelief);
+          vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); vec3 g = sign(det) * (hx * r1 + hy * r2);
+          float keep = near; normal = normalize(mix(normal, normalize(abs(det) * normal + g), keep)); }`)
       .replace('#include <opaque_fragment>', `
-        float dp = clamp(-vWp.y / ${DEPTH.toFixed(2)}, 0.0, 1.0);
-        outgoingLight *= mix(vec3(1.0), vec3(0.34, 0.50, 0.60), pow(dp, 0.75));
-        float along = an.x > an.z ? vWp.z : vWp.x;
-        float lobe = pow(0.5 + 0.5 * cos(6.28318 * along / ${MOD.toFixed(2)}), 5.0);
-        float lampOn = smoothstep(0.26, 0.62, dp) * below;
-        float flick = 0.9 + 0.1 * sin(uTime * 5.0 + along * 2.1 + floor(vWp.y));
-        float up = side * smoothstep(0.25, 1.0, tierH) + (1.0 - side) * 0.55;
-        outgoingLight += diffuseColor.rgb * vec3(1.0, 0.46, 0.14) * lobe * lampOn * up * flick * 1.9;
+        float dp = clamp(-vWp.y / ${DEPTH.toFixed(2)}, 0.0, 1.0), below = step(vWp.y, -0.01);
+        #ifdef ROCK
+          outgoingLight *= mix(0.45, 1.0, vInfo.y);
+        #endif
+        outgoingLight *= mix(vec3(1.0), vec3(0.36, 0.45, 0.62), pow(dp, 0.75));
+        #ifdef ROCK
+          float flick = 0.92 + 0.08 * sin(uTime * 5.0 + floor(vWp.x * 0.12) * 2.1 + floor(vWp.y * 0.2) * 1.7);
+          outgoingLight += diffuseColor.rgb * vec3(1.0, 0.50, 0.17) * vInfo.z * smoothstep(0.24, 0.5, dp) * flick * 2.0 * (0.45 + 2.3 * gRelief);
+        #endif
         float dist = length(vWp - cameraPosition);
-        float haze = (1.0 - exp(-max(dist - 105.0, 0.0) * 0.0062)) * (1.0 - below * 0.8);
+        float haze = (1.0 - exp(-max(dist - 95.0, 0.0) * 0.0060)) * (1.0 - below * 0.8);
+        #ifndef ROCK
+          haze *= 0.25;
+        #endif
         outgoingLight = mix(outgoingLight, uSky, haze);
-        if (uWire > 0.5) outgoingLight = mix(diffuse * vec3(1.0, 0.95, 0.85), vec3(0.03, 0.015, 0.06), clamp(1.0 - exp(-dist * 0.009), 0.0, 0.62));
+        if (uWire > 0.5) outgoingLight = mix(mix(vec3(0.95, 0.36, 0.14), vec3(1.0, 0.66, 0.30), vWn.y * 0.5 + 0.5), vec3(0.03, 0.015, 0.06), clamp(1.0 - exp(-dist * 0.010), 0.0, 0.78));
         #include <opaque_fragment>`);
   };
   return m;
@@ -98,7 +117,7 @@ function letterShapes(g) {
   // TrueType winds outer contours clockwise; work out holes by area sign.
   const shapes = [], holes = [];
   for (const sp of p.subPaths) {
-    const pts = sp.getPoints(8);
+    const pts = sp.getPoints(20);
     (THREE.ShapeUtils.area(pts) < 0 ? shapes : holes).push(pts);
   }
   return shapes.map((pts, i) => { const s = new THREE.Shape(pts); if (i === 0) holes.forEach(h => s.holes.push(new THREE.Path(h))); return s; });
@@ -108,7 +127,7 @@ function word(text, cap, material) {
   const g = new THREE.Group(), k = cap / letters.cap; let x = 0;
   for (const ch of text) {
     if (ch === ' ') { x += 560; continue; }
-    const geo = new THREE.ExtrudeGeometry(letterShapes(letters.g[ch]), { depth: 3 / k, bevelEnabled: true, bevelSize: 0.12 / k, bevelThickness: 0.12 / k, bevelSegments: 1, curveSegments: 8 });
+    const geo = new THREE.ExtrudeGeometry(letterShapes(letters.g[ch]), { depth: 3 / k, bevelEnabled: true, bevelSize: 0.16 / k, bevelThickness: 0.2 / k, bevelSegments: 4, curveSegments: 20 });
     const m = new THREE.Mesh(geo, material); m.position.x = x; g.add(m); x += letters.g[ch].w;
   }
   g.children.forEach(m => m.position.x -= x / 2); g.scale.set(k, k, k);
@@ -122,78 +141,43 @@ export function buildName(material, portrait) {
     const a = word('ANKESH', 6, material), b = word('RAI', 6, material);
     a.position.y = 7.3; g.add(a, b);
   } else g.add(word('ANKESH RAI', 10.4, material));
-  g.position.set(0, 0, -(S0 + 8));
+  g.position.set(0, -0.35, -(S0 + 12.5));
   return g;
 }
 
-// Ruffled layers of petals, darker towards the rim.
-function marigold() {
-  const pos = [], col = [], a = new THREE.Color('#ffb52a'), b = new THREE.Color('#e8480c'), c = new THREE.Color(), pt = (ang, rad, y) => [Math.cos(ang) * rad, y, Math.sin(ang) * rad];
-  for (let l = 0; l < 5; l++) {
-    const n = 15 - l * 2, out = 0.32 - l * 0.055, y = 0.02 + l * 0.045, lift = 0.02 + l * 0.022, w = Math.PI / n * 1.15;
-    for (let i = 0; i < n; i++) {
-      const t = (i / n) * Math.PI * 2 + l * 0.4, o = out * (i % 2 ? 1 : 0.9), root = pt(t, out * 0.15, y), L = pt(t - w, o * 0.86, y + lift), R = pt(t + w, o * 0.86, y + lift), M = pt(t, o, y + lift * 0.4);
-      pos.push(...root, ...R, ...M, ...root, ...M, ...L); c.copy(b).lerp(a, l / 4);
-      for (const k of [0.55, 1.05, 0.85, 0.55, 0.85, 1.2]) col.push(c.r * k, c.g * k, c.b * k);
-    }
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
-}
-
-export function buildWell(scene, { lowEnd }) {
+export function buildWell(scene, { lowEnd, onChange }) {
   uniforms.uNoise.value = noiseTexture();
-  const stone = stoneMaterial(), dummy = new THREE.Object3D(), r = rng(42), col = new THREE.Color();
-  const unit = new THREE.BoxGeometry(1, 1, 1);
+  const rock = stoneMaterial(STONE, true), r = rng(42), size = 62;
 
-  // Ledges: ring i fills from half(i) outwards; its inner face is a wall.
-  const ledges = new THREE.InstancedMesh(unit, stone, (TIERS) * 4); let n = 0;
-  for (let i = 0; i < TIERS; i++) {
-    const a = half(i), b = i ? half(i - 1) + 0.02 : 420, w = b - a, y = -i * H - H / 2, len = 2 * b;
-    for (const [sx, sz, px, pz] of [[len, w, 0, -(a + w / 2)], [len, w, 0, a + w / 2], [w, 2 * a, -(a + w / 2), 0], [w, 2 * a, a + w / 2, 0]]) {
-      dummy.position.set(px, y, pz); dummy.rotation.set(0, 0, 0); dummy.scale.set(sx, H, sz); dummy.updateMatrix(); ledges.setMatrixAt(n++, dummy.matrix);
-    }
-  }
-  // Stairs: mirrored flights that meet under each ledge, as at Chand Baori.
-  const list = [];
-  for (let i = 0; i < TIERS; i++) {
-    let m = Math.floor((2 * half(i) - 2.6) / MOD); m -= m % 2;
-    for (let s = 0; s < 4; s++) for (let j = 0; j < m; j++) for (let k = 0; k < STEPS; k++) for (const sg of [-1, 1])
-      list.push([i, s, (j - m / 2 + 0.5) * MOD + sg * (k + 0.5) * STEP_W, k]);
-  }
-  const stairs = new THREE.InstancedMesh(unit, stone, list.length);
-  list.forEach(([i, s, off, k], q) => {
-    const th = s * Math.PI / 2, h = H - k * H / STEPS, rad = half(i) - PROTRUDE / 2;
-    dummy.position.set(Math.sin(th) * rad + Math.cos(th) * off, -(i + 1) * H + h / 2, -Math.cos(th) * rad + Math.sin(th) * off);
-    dummy.rotation.set(0, -th, 0); dummy.scale.set(STEP_W * 0.985, h, PROTRUDE); dummy.updateMatrix();
-    stairs.setMatrixAt(q, dummy.matrix); stairs.setColorAt(q, col.setScalar(0.86 + r() * 0.26));
+  // The ground arrives from the worker in sixteen slices, so the ones behind the camera are skipped.
+  const lampGeo = new THREE.BufferGeometry(), ground = new THREE.Group(), wires = new THREE.Group(); wires.visible = false; scene.add(ground, wires);
+  const terrain = new Promise((done, fail) => {
+    const w = new Worker(new URL('rock.js', document.baseURI), { type: 'module' });
+    w.onerror = fail; w.onmessage = ({ data: { sectors, cols, rows, lamps } }) => {
+      const ix = new Uint16Array((cols - 1) * (rows - 1) * 6); let q = 0;
+      for (let j = 0; j < rows - 1; j++) for (let c = 0; c < cols - 1; c++) { const a = j * cols + c, b = a + 1, d = a + cols, e = d + 1; if ((j + c) & 1) ix.set([a, b, d, b, e, d], q); else ix.set([a, b, e, a, e, d], q); q += 6; }
+      const index = new THREE.BufferAttribute(ix, 1), wx = [], S = 4;
+      for (let j = 0; j < rows; j += S) for (let c = 0; c < cols; c += S) { const a = j * cols + c; if (c + S < cols) wx.push(a, a + S); if (j + S < rows) wx.push(a, a + S * cols); if (c + S < cols && j + S < rows) wx.push(a, a + S * cols + S); }
+      const wireIndex = new THREE.BufferAttribute(new Uint16Array(wx), 1);
+      for (const { pos, nor, info } of sectors) {
+        const g = new THREE.BufferGeometry(); g.setIndex(index);
+        g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('info', new THREE.BufferAttribute(info, 3));
+        const m = new THREE.Mesh(g, rock); m.castShadow = m.receiveShadow = true; ground.add(m);
+        const wg = new THREE.BufferGeometry(); wg.setIndex(wireIndex); for (const k of ['position', 'normal', 'info']) wg.setAttribute(k, g.attributes[k]);
+        wires.add(new THREE.LineSegments(wg, rock));
+      }
+      lampGeo.setAttribute('position', new THREE.Float32BufferAttribute(lamps, 3)); w.terminate(); onChange(); done(lamps);
+    };
+    w.postMessage(lowEnd ? { around: 576, up: 300 } : { around: 896, up: 400 });
   });
-  const pre = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  for (const m of [ledges, stairs]) {
-    m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
-    const d = new THREE.InstancedMesh(unit, pre, m.count); d.instanceMatrix = m.instanceMatrix; d.frustumCulled = false; d.renderOrder = -1; scene.add(d);
-  }
 
-  // Domed pavilions on the rim give the skyline a scale.
-  const dome = new THREE.SphereGeometry(2.7, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), pillar = new THREE.CylinderGeometry(0.26, 0.32, 4.4, 8), spike = new THREE.ConeGeometry(0.22, 1.5, 8);
-  for (const [x, z] of [[-62, -62], [62, -62], [-62, 20], [62, 20], [-62, -21], [62, -21]]) {
-    const g = new THREE.Group(), add = (geo, px, py, pz, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, stone); o.position.set(px, py, pz); o.scale.set(sx, sy, sz); o.castShadow = o.receiveShadow = true; g.add(o); };
-    add(unit, 0, 0.4, 0, 7.4, 0.8, 7.4); add(unit, 0, 5.5, 0, 7, 0.5, 7); add(dome, 0, 5.7, 0, 1, 1.05, 1); add(spike, 0, 9.1, 0);
-    for (const a of [-2.6, 2.6]) for (const b of [-2.6, 2.6]) add(pillar, a, 3, b);
-    g.position.set(x, 0, z); scene.add(g);
-  }
-
-  // Oil lamps where the flights meet the ledge, only once the daylight fades.
-  const lp = [];
-  for (let i = 6; i < TIERS - 1; i++) { const m = Math.floor((2 * half(i) - 2.6) / MOD / 2); for (let s = 0; s < 4; s++) for (let j = -m; j <= m; j++) { const th = s * Math.PI / 2, rad = half(i) - 1.0, off = j * MOD; lp.push(Math.sin(th) * rad + Math.cos(th) * off, -(i + 1) * H + 0.3, -Math.cos(th) * rad + Math.sin(th) * off); } }
-  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
-  const lamps = new THREE.Points(lg, new THREE.ShaderMaterial({
+  const lamps = new THREE.Points(lampGeo, new THREE.ShaderMaterial({
     uniforms: { uTime: uniforms.uTime, uPx: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `uniform float uTime,uPx; varying float vA; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); float d=clamp(-position.y/${DEPTH.toFixed(1)},0.,1.); vA=smoothstep(.26,.55,d)*(.8+.2*sin(uTime*7.+position.x*3.+position.z)); gl_PointSize=min(uPx*900./-mv.z,uPx*90.); gl_Position=projectionMatrix*mv; }`,
-    fragmentShader: `varying float vA; void main(){ float d=length(gl_PointCoord-.5)*2.; float core=smoothstep(.16,.02,d), halo=pow(max(1.-d,0.),3.)*.35; gl_FragColor=vec4((vec3(1.,.86,.55)*core+vec3(1.,.42,.1)*halo)*vA,1.); }`,
+    vertexShader: `uniform float uTime,uPx; varying float vA; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); mv.xyz*=.985; float d=clamp(-position.y/${DEPTH.toFixed(1)},0.,1.); vA=smoothstep(.24,.5,d)*(.8+.2*sin(uTime*7.+position.x*3.+position.z)); gl_PointSize=min(uPx*1000./-mv.z,uPx*110.); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `varying float vA; void main(){ vec2 p=(gl_PointCoord-.5)*2.; float d=length(p); float halo=pow(max(1.-d,0.),2.6)*.5; gl_FragColor=vec4(vec3(1.,.42,.1)*halo*vA,1.); }`,
   })); lamps.frustumCulled = false; scene.add(lamps);
 
   // Water: planar reflection bent by moving noise.
-  const size = 2 * half(TIERS - 1);
   const water = new Reflector(new THREE.PlaneGeometry(size, size), {
     textureWidth: lowEnd ? 384 : 768, textureHeight: lowEnd ? 384 : 768, clipBias: 0.003,
     shader: {
@@ -213,21 +197,6 @@ export function buildWell(scene, { lowEnd }) {
   water.rotation.x = -Math.PI / 2; water.position.y = WATER_Y; scene.add(water);
   const still = new THREE.Mesh(water.geometry, new THREE.MeshBasicMaterial({ color: '#12403e' })); still.rotation.x = -Math.PI / 2; still.position.y = WATER_Y; scene.add(still);
 
-  // Marigolds on the water.
-  const flowers = new THREE.InstancedMesh(marigold(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: '#7a2600', emissiveIntensity: 0.5 }), 90);
-  const fl = Array.from({ length: 90 }, () => { const a = r() * 6.28, d = Math.pow(r(), 0.6) * 14; return [Math.cos(a) * d, Math.sin(a) * d, 0.6 + r() * 0.8, r() * 6.28]; });
-  flowers.frustumCulled = false; scene.add(flowers);
-
-  // Birds crossing the opening.
-  const bp = [], bi = [], bw = [];
-  for (let i = 0; i < 26; i++) { const s = r(); for (const [v, w] of [[[0, 0, .5], 0], [[0, 0, -.5], 0], [[1.5, 0, -.2], 1], [[0, 0, .5], 0], [[-1.5, 0, -.2], 1], [[0, 0, -.5], 0]]) { bp.push(...v); bi.push(i + s, s); bw.push(w); } }
-  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); bg.setAttribute('seed', new THREE.Float32BufferAttribute(bi, 2)); bg.setAttribute('wing', new THREE.Float32BufferAttribute(bw, 1));
-  const birds = new THREE.Mesh(bg, new THREE.ShaderMaterial({
-    uniforms: { uTime: uniforms.uTime }, side: THREE.DoubleSide,
-    vertexShader: `attribute vec2 seed; attribute float wing; uniform float uTime; void main(){ float a=uTime*(.09+.05*seed.y)+seed.x*.23+seed.y*1.7; float R=20.+22.*fract(seed.x*.37); vec3 c=vec3(cos(a)*R,3.+13.*fract(seed.x*.71)+sin(uTime*.4+seed.x)*1.5,sin(a)*R*.7-26.); vec3 p=position; p.y+=wing*sin(uTime*(8.+3.*seed.y)+seed.x*5.)*.9; float q=-a; p.xz=mat2(cos(q),sin(q),-sin(q),cos(q))*p.xz; gl_Position=projectionMatrix*viewMatrix*vec4(c+p*.42,1.); }`,
-    fragmentShader: `void main(){ gl_FragColor=vec4(.16,.10,.20,1.); }`,
-  })); birds.frustumCulled = false; scene.add(birds);
-
   // Sky dome.
   const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, uniforms: { uNoise: uniforms.uNoise },
@@ -238,14 +207,15 @@ export function buildWell(scene, { lowEnd }) {
     }`,
   })); scene.add(sky);
 
-  let wired = false; const paint = stoneMaterial(new THREE.Color('#e4481c'));
+  let wired = false, props; const paint = stoneMaterial(new THREE.Color('#e4481c')), carved = stoneMaterial(new THREE.Color('#d08a5c'));
+  // The page works without the models, so a failed download only leaves the canyon empty.
+  const models = terrain.then(spots => addProps(scene, { uniforms, stone: carved, lamps: spots, glow: lampGeo, random: r })).then(p => { props = p; if (wired) p.wire(true); onChange(); }).catch(e => console.warn('Models did not load', e));
   return {
-    stone, paint, water, lamps,
-    wire(on) { stone.wireframe = paint.wireframe = on; uniforms.uWire.value = on ? 1 : 0; pre.polygonOffset = on; pre.needsUpdate = true; sky.visible = birds.visible = !on; wired = on; },
+    rock, paint, water, lamps, terrain, models,
+    wire(on) { paint.wireframe = carved.wireframe = on; ground.visible = !on; wires.visible = on; props?.wire(on); uniforms.uWire.value = on ? 1 : 0; sky.visible = !on; wired = on; },
     update(t, camY, reflect) {
       uniforms.uTime.value = t; water.material.uniforms.uTime.value = t;
-      water.visible = reflect && !wired; still.visible = !water.visible;
-      if (camY < -25) { fl.forEach(([x, z, s, p], i) => { dummy.position.set(x + Math.sin(t * 0.13 + p) * 0.5, WATER_Y + 0.05 + Math.sin(t * 0.9 + p) * 0.03, z + Math.cos(t * 0.11 + p) * 0.5); dummy.rotation.set(0, p + t * 0.05, 0); dummy.scale.set(s, s * 0.6, s); dummy.updateMatrix(); flowers.setMatrixAt(i, dummy.matrix); }); flowers.instanceMatrix.needsUpdate = true; }
+      water.visible = reflect && !wired; still.visible = !water.visible; props?.update(t, camY);
     },
   };
 }

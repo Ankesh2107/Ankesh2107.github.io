@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node pages.mjs && esbuild src/main.js --bundle --minify --format=esm --target=es2022 --outfile=../site/app.js && esbuild src/try.js --bundle --minify --format=esm --target=es2022 --outfile=../site/try.js",
+    "build": "node pages.mjs && esbuild src/main.js --bundle --minify --format=esm --target=es2022 --outfile=../site/app.js && esbuild src/rock.js --bundle --minify --format=esm --target=es2022 --outfile=../site/rock.js && esbuild src/try.js --bundle --minify --format=esm --target=es2022 --outfile=../site/try.js",
     "test": "node --test test.mjs"
   },
   "dependencies": {

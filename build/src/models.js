@@ -1,0 +1,64 @@
+// Imported models: Draco-compressed .glb files, decoded in a worker by files served from this site.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { dune, WATER_Y } from './terrain.js';
+
+const draco = new DRACOLoader().setDecoderPath('assets/draco/').setWorkerLimit(2);
+const loader = new GLTFLoader().setDRACOLoader(draco);
+
+// Returns the geometry of every named model in the file.
+async function load(url) {
+  const { scene } = await loader.loadAsync(url), out = {};
+  scene.updateMatrixWorld(true); scene.traverse(o => { if (o.isMesh) out[o.name] = o.geometry.applyMatrix4(o.matrixWorld); });
+  return out;
+}
+
+export async function addProps(scene, { uniforms, stone, lamps, glow, random: r }) {
+  const geo = await load('assets/models/props.glb'); draco.dispose();
+  const dummy = new THREE.Object3D(), mats = [], group = new THREE.Group(); scene.add(group);
+  const lambert = o => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o }); mats.push(m); return m; };
+
+  // Pavilions on the rim give the canyon a scale.
+  for (const [x, z, s] of [[-74, -70, 1.15], [76, -66, 1], [-72, 16, 1], [73, 22, 1.1], [-88, -26, 0.9], [90, -22, 1.2]]) {
+    const low = Math.min(...[[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]].map(([a, b]) => dune(x + a * s, z + b * s)));
+    const m = new THREE.Mesh(geo.pavilion, stone); m.position.set(x, low - 0.1, z); m.rotation.y = r() * 6; m.scale.setScalar(s); m.castShadow = m.receiveShadow = true; group.add(m);
+  }
+
+  // Lamps, batched by neighbourhood so the ones out of view cost nothing.
+  const clay = lambert({ emissive: '#ff7a24', emissiveIntensity: 0.10 }), fire = new THREE.MeshBasicMaterial({ color: '#ffc765', toneMapped: false }), sets = new Map(), tips = [], tip = new THREE.Vector3(); mats.push(fire);
+  for (let i = 0; i < lamps.length; i += 3) { const [x, y, z] = lamps.slice(i, i + 3), key = Math.floor((Math.atan2(z, x) / Math.PI + 1) * 3.999) * 10 + Math.floor(-y / 17); if (!sets.has(key)) sets.set(key, []); sets.get(key).push([x, y, z]); }
+  for (const set of sets.values()) {
+    const a = new THREE.InstancedMesh(geo.lamp, clay, set.length), b = new THREE.InstancedMesh(geo.flame, fire, set.length);
+    set.forEach(([x, y, z], i) => { dummy.position.set(x, y - 0.03, z); dummy.rotation.set(0, Math.PI - Math.atan2(z, x) + (r() - 0.5) * 1.6, 0); dummy.scale.setScalar(0.62 + r() * 0.16); dummy.updateMatrix(); a.setMatrixAt(i, dummy.matrix); b.setMatrixAt(i, dummy.matrix); tips.push(...tip.set(1.1, 0.9, 0).applyMatrix4(dummy.matrix)); });
+    a.layers.set(1); group.add(a, b);  // layer 1 is left out of the reflection
+  }
+
+  glow.setAttribute('position', new THREE.Float32BufferAttribute(tips, 3));  // each halo sits on its flame
+
+  // Marigolds drifting on the water.
+  const N = 64, fl = Array.from({ length: N }, () => { const a = r() * 6.28, d = Math.pow(r(), 0.6) * 15; return [Math.cos(a) * d, Math.sin(a) * d, 0.5 + r() * 0.6, r() * 6.28]; });
+  const flowers = new THREE.InstancedMesh(geo.marigold, lambert({ color: '#ffb27a', emissive: '#7a2600', emissiveIntensity: 0.3 }), N); flowers.frustumCulled = false; group.add(flowers);
+
+  // Birds crossing the opening; the wings bend more towards the tips.
+  const B = 22, seeds = new Float32Array(B * 2); for (let i = 0; i < B; i++) seeds.set([i + r(), r()], i * 2);
+  const bg = new THREE.InstancedBufferGeometry(); bg.setIndex(geo.bird.index); for (const k of ['position', 'normal']) bg.setAttribute(k, geo.bird.attributes[k]); bg.setAttribute('seed', new THREE.InstancedBufferAttribute(seeds, 2)); bg.instanceCount = B;
+  const birds = new THREE.Mesh(bg, new THREE.ShaderMaterial({
+    uniforms: { uTime: uniforms.uTime }, side: THREE.DoubleSide,
+    vertexShader: `attribute vec2 seed; uniform float uTime; varying float vL;
+      void main(){ float a=uTime*(.09+.05*seed.y)+seed.x*.29+seed.y*1.7; float R=20.+22.*fract(seed.x*.37); vec3 c=vec3(cos(a)*R,3.+13.*fract(seed.x*.71)+sin(uTime*.4+seed.x)*1.5,sin(a)*R*.7-26.);
+        vec3 p=position; float w=max(abs(p.x)-.12,0.), beat=uTime*(6.+2.*seed.y)+seed.x*5., glide=smoothstep(-.3,.5,sin(uTime*.5+seed.x*2.3)); p.y+=glide*(sin(beat)*w*.55+sin(beat-1.1)*w*w*.16); 
+        float q=-a; mat2 m=mat2(cos(q),sin(q),-sin(q),cos(q)); p.xz=m*p.xz; vec3 n=normal; n.xz=m*n.xz; vL=.5+.5*dot(normalize(n),normalize(vec3(-.6,.7,.5)));
+        gl_Position=projectionMatrix*viewMatrix*vec4(c+p*.42,1.); }`,
+    fragmentShader: `varying float vL; void main(){ gl_FragColor=vec4(mix(vec3(.05,.03,.08),vec3(.34,.22,.24),vL),1.);\n#include <colorspace_fragment>\n}`,
+  })); birds.frustumCulled = false; mats.push(birds.material); group.add(birds);
+
+  return {
+    wire(on) { for (const m of mats) m.wireframe = on; },
+    update(t, camY) {
+      flowers.visible = camY < -25; if (!flowers.visible) return;
+      fl.forEach(([x, z, s, p], i) => { dummy.position.set(x + Math.sin(t * 0.13 + p) * 0.5, WATER_Y + 0.03 + Math.sin(t * 0.9 + p) * 0.03, z + Math.cos(t * 0.11 + p) * 0.5); dummy.rotation.set(Math.sin(t * 0.7 + p) * 0.05, p + t * 0.05, 0); dummy.scale.setScalar(s); dummy.updateMatrix(); flowers.setMatrixAt(i, dummy.matrix); });
+      flowers.instanceMatrix.needsUpdate = true;
+    },
+  };
+}

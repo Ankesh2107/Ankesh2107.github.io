@@ -1,14 +1,15 @@
 # ankesh2107.github.io
 
-My portfolio: a stepwell you scroll down, with one project on each landing. It's drawn live in the browser, after Chand Baori in Rajasthan.
+My portfolio: a sandstone canyon you scroll down, with one project hung at each level. It's drawn live in the browser.
 
 **[Open it](https://ankesh2107.github.io/)**
 
-![The name Ankesh Rai in tall red letters on the rim of a deep stone stepwell](site/og.jpg)
+![The name Ankesh Rai in tall red letters on the rim of a deep sandstone canyon](site/og.jpg)
 
 ## How it works
 
-- **No 3D model files.** `build/src/well.js` places every step as a box. The stone, its damp edge and the lamplight are one small shader. Press *How it's built* on the page to see the wires and the live frame rate.
+- **The ground is code.** `build/src/terrain.js` takes one plane, wraps it up the canyon wall and out over the dunes, and shapes it with layered Simplex noise. It runs in a worker, so the page doesn't freeze while it works. Press *How it's built* on the page to see the wires and the live frame rate.
+- **The objects are models.** `build/models/props.py` builds the pavilion, lamp, marigold and bird in Blender. They ship as one Draco-compressed `.glb` of about 150 KB, loaded with `GLTFLoader`.
 - **The scroll drives the camera.** Each section of the page is a stop on the camera's path (`build/src/main.js`). The text stays real HTML, so it can be selected, searched and read aloud.
 - **The screens are cloth.** They unroll as you arrive and move in a slight wind. One of them plays a film, frame by frame, as you scroll.
 - **It adapts.** If a device falls behind, the page draws fewer pixels. With no WebGL, or no JavaScript, it is a plain page with the same content. With reduced motion switched on, nothing moves by itself.

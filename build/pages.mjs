@@ -174,7 +174,7 @@ for (const p of pages) {
 <figure class="cloth">${p.media}<figcaption>${p.caption}</figcaption></figure>
 ${p.body.trim()}
 </main>
-<footer><a class="next" href="../${p.next[0]}/">Next: ${p.next[1]}</a><p><a href="mailto:ankeshrai2003@gmail.com">Email me</a><a href="../../">Back to the stepwell</a></p></footer>
+<footer><a class="next" href="../${p.next[0]}/">Next: ${p.next[1]}</a><p><a href="mailto:ankeshrai2003@gmail.com">Email me</a><a href="../../">Back to the canyon</a></p></footer>
 ${p.script ? `<script type="module" src="${p.script}"></script>\n` : ''}</body>
 </html>
 `);

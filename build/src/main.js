@@ -18,21 +18,21 @@ function start() {
   renderer.setPixelRatio(dpr); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
   renderer.info.autoReset = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
 
-  const scene = new THREE.Scene(); scene.background = new THREE.Color('#2a1622'); const cam = new THREE.PerspectiveCamera(42, 1, 0.3, 1200);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#2a1622'); const cam = new THREE.PerspectiveCamera(42, 1, 0.3, 1200); cam.layers.enable(1);
   const sun = new THREE.DirectionalLight('#ffd3a0', 4.3); sun.position.set(-78, 86, 74); sun.target.position.set(0, -14, -14); sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -92, right: 92, top: 80, bottom: -80, near: 10, far: 300 });
-  sun.shadow.mapSize.setScalar(lowEnd ? 2048 : 4096); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
+  sun.shadow.mapSize.setScalar(lowEnd ? 2048 : 4096); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.28; sun.shadow.radius = 3.5;
   scene.add(sun, sun.target, new THREE.HemisphereLight('#a99cd8', '#a0583c', 1.55));
-  const well = buildWell(scene, { lowEnd });
+  const well = buildWell(scene, { lowEnd, onChange() { dirty = 3; renderer.shadowMap.needsUpdate = true; } });
   let name = buildName(well.paint, portrait); scene.add(name);
-  if (location.search === '?perf') window.__perf = n => { const gl = renderer.getContext(), px = new Uint8Array(4), t = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, cam); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return +((performance.now() - t) / n).toFixed(1); };
+  if (location.search === '?perf') window.__scene = scene, window.__perf = n => { const gl = renderer.getContext(), px = new Uint8Array(4), t = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, cam); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return +((performance.now() - t) / n).toFixed(1); };
 
   // ---- cloth screens ----
   const loader = new THREE.TextureLoader(), prep = t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t; };
   const filmCanvas = document.createElement('canvas'); filmCanvas.width = 880; filmCanvas.height = 440;
   const fctx = filmCanvas.getContext('2d', { alpha: false }), filmTex = prep(new THREE.CanvasTexture(filmCanvas)); filmTex.generateMipmaps = false; filmTex.minFilter = THREE.LinearFilter;
   const video = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, preload: 'none' });
-  const wait = [];
+  const wait = []; well.terrain.catch(fallback);
   const cloths = stops.map((el, i) => {
     const L = i + 1, tier = 3 * L - 1, theta = i * Math.PI / 2, tall = el.dataset.kind === 'video', isFilm = el === film;
     const w = tall ? 4.3 : isFilm ? 12 : 10.8, h = tall ? 7.64 : isFilm ? 6 : 5.74;
@@ -116,12 +116,12 @@ function start() {
   }
 
   // ---- how it's built: the same scene as wires, with live numbers ----
-  const panel = $('#built'), xbtn = $('.xray'), out = ['fps', 'tri', 'calls', 'res'].map(k => $('#b-' + k)); let xray = false, fps = 0, ticker;
+  const panel = $('#built'), xbtn = $('.xray'), out = ['fps', 'tri', 'calls', 'res'].map(k => $('#b-' + k)); let xray = false, fps = 0, solid = 0, ticker;
   function setXray(on) {
     xray = on; well.wire(on); root.classList.toggle('wired', on); panel.hidden = !on; xbtn.setAttribute('aria-expanded', on); xbtn.textContent = on ? 'Put the stone back' : 'How it’s built'; dirty = 3;
     clearInterval(ticker); if (on) { stats(); ticker = setInterval(stats, 500); }
   }
-  function stats() { const { triangles, calls } = renderer.info.render, c = renderer.domElement; out[0].textContent = fps || 'counting'; out[1].textContent = triangles.toLocaleString('en'); out[2].textContent = calls; out[3].textContent = `${c.width} × ${c.height}`; }
+  function stats() { const { triangles, calls } = renderer.info.render, c = renderer.domElement; out[0].textContent = fps || 'counting'; out[1].textContent = (solid || triangles).toLocaleString('en'); out[2].textContent = calls; out[3].textContent = `${c.width} × ${c.height}`; }
   xbtn.addEventListener('click', () => setXray(!xray));
   $('[data-xray]').addEventListener('click', () => { jump(0); setXray(true); xbtn.focus({ preventScroll: true }); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && xray) setXray(false); });
@@ -156,14 +156,14 @@ function start() {
     if (P.i === stops.length) drawFrame(Math.round(band(0.1, 0.95, P.hold) * (FRAMES - 1))); else drawFrame(P.i < stops.length ? 0 : FRAMES - 1);
     tiptoe(Math.abs(P.i + P.t - (stops.length - 1)) < 0.6);
     well.update(reduced ? 0 : now / 1000, y, P.i > stops.length || (P.i === stops.length && (portrait || P.t > 0.25))); well.lamps.material.uniforms.uPx.value = renderer.getPixelRatio() * VH / 900;
-    renderer.info.reset(); renderer.render(scene, cam); ui(sy);
+    renderer.info.reset(); renderer.render(scene, cam); if (!xray && !dirty) solid = renderer.info.render.triangles; ui(sy);
     // Step resolution down if this device cannot keep up.
     if (began && now - began > 3400 && gap < 400) { // a longer gap is a paused tab, not a slow device
       slow += dt; if (++count === 40) { if (slow / 40 > 0.0215 && dpr > floor) { dpr = Math.max(floor, dpr * 0.85); renderer.setPixelRatio(dpr); renderer.setSize(W, VH, false); } fps = Math.round(40 / slow); root.dataset.fps = fps; slow = count = 0; } }
   }
 
   layout(); renderer.shadowMap.needsUpdate = true;
-  const ready = Promise.all([...wait.map(t => new Promise(r => { const c = () => t.image ? r() : setTimeout(c, 60); c(); })), renderer.compileAsync(scene, cam).catch(() => { })]);
+  const ready = Promise.all([...wait.map(t => new Promise(r => { const c = () => t.image ? r() : setTimeout(c, 60); c(); })), Promise.all([well.terrain, well.models]).then(() => renderer.compileAsync(scene, cam)).catch(() => { })]);
   Promise.race([ready, new Promise(r => setTimeout(r, 7000))]).then(() => { requestAnimationFrame(t => { last = t; frame(t); requestAnimationFrame(t2 => { began = t2; root.classList.add('ready'); }); }); });
   $('#gl').addEventListener('webglcontextlost', e => { e.preventDefault(); fallback(); });
 

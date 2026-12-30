@@ -65,8 +65,9 @@ export function stone({ color = '#ffffff', ground = false, scale = 0.2, roughnes
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 gn = normalize(vWn), bw = pow(abs(gn), vec3(9.0)); bw /= bw.x + bw.y + bw.z; bw = max(bw - 0.12, 0.0); bw /= bw.x + bw.y + bw.z;  // mostly one side, two at the seams
         float dist = length(vWp - cameraPosition), detail = (1.0 - smoothstep(70.0, 170.0, dist)) * (1.0 - uLite), sand = 0.0; pDamp = 0.0;
-        vec2 flat2 = bw.y > 0.55 ? vWp.xz : bw.x > bw.z ? vWp.zy : vWp.xy;
-        float n1 = noise(flat2 * 0.021), n2 = noise(flat2 * 0.11 + 0.3);
+        // Blended like the photo maps: jumping from one side to the next draws a jagged line along every ledge.
+        float n1 = dot(bw, vec3(noise(vWp.zy * 0.021), noise(vWp.xz * 0.021), noise(vWp.xy * 0.021)));
+        float n2 = dot(bw, vec3(noise(vWp.zy * 0.11 + 0.3), noise(vWp.xz * 0.11 + 0.3), noise(vWp.xy * 0.11 + 0.3)));
         vec3 q = vWp * SCALE, qx = dFdx(q), qy = dFdy(q), tint = vec3(1.0), rise = vec3(0.0);
         #ifdef GROUND
           sand = smoothstep(-5.5, 0.5, vWp.y) * smoothstep(0.35, 0.8, gn.y);

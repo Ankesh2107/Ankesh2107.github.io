@@ -16,12 +16,12 @@ function start() {
   const lowEnd = matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4;
   let W = root.clientWidth, VH = innerHeight, portrait = W / VH < 0.9, dpr = Math.min(devicePixelRatio || 1, 1.75, Math.sqrt((lowEnd ? 0.8e6 : 1.4e6) / (W * VH)));
   renderer.setPixelRatio(dpr); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
-  renderer.info.autoReset = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
+  renderer.info.autoReset = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap; renderer.shadowMap.autoUpdate = false;
 
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#2a1622'); const cam = new THREE.PerspectiveCamera(42, 1, 0.3, 1200); cam.layers.enable(1);
   const sun = new THREE.DirectionalLight('#ffd3a0', 4.3); sun.position.set(-78, 86, 74); sun.target.position.set(0, -14, -14); sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -92, right: 92, top: 80, bottom: -80, near: 10, far: 300 });
-  sun.shadow.mapSize.setScalar(lowEnd ? 2048 : 4096); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.28; sun.shadow.radius = 3.5;
+  sun.shadow.mapSize.setScalar(lowEnd ? 2048 : 4096); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.28; sun.shadow.radius = 4; sun.shadow.blurSamples = 16; // blurred once, as nothing that casts a shadow moves
   scene.add(sun, sun.target, new THREE.HemisphereLight('#a99cd8', '#a0583c', 1.05));
   const well = buildWell(scene, { lowEnd, anisotropy: renderer.capabilities.getMaxAnisotropy(), renderer, onChange() { dirty = 3; renderer.shadowMap.needsUpdate = true; } });
   let name = buildName(well.paint, portrait); scene.add(name);
@@ -164,7 +164,7 @@ function start() {
 
   layout(); renderer.shadowMap.needsUpdate = true;
   const ready = Promise.all([...wait.map(t => new Promise(r => { const c = () => t.image ? r() : setTimeout(c, 60); c(); })), Promise.all([well.terrain, well.models, well.maps]).then(() => renderer.compileAsync(scene, cam)).catch(() => { })]);
-  Promise.race([ready, new Promise(r => setTimeout(r, 7000))]).then(() => { requestAnimationFrame(t => { last = t; frame(t); requestAnimationFrame(t2 => { began = t2; root.classList.add('ready'); }); }); });
+  const opened = Promise.race([ready, new Promise(r => setTimeout(r, 7000))]).then(() => new Promise(done => requestAnimationFrame(t => { last = t; frame(t); requestAnimationFrame(t2 => { began = t2; root.classList.add('ready'); done(); }); })));
   $('#gl').addEventListener('webglcontextlost', e => { e.preventDefault(); fallback(); });
 
   // Links into the well need a place on the camera's path, not the top of a section.
@@ -176,5 +176,8 @@ function start() {
     return true;
   }
   document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (a && go(a.hash)) { e.preventDefault(); history.replaceState(null, '', a.hash === '#top' ? location.pathname : a.hash); } });
-  if (location.hash) { const land = () => go(location.hash); if (document.readyState === 'complete') land(); else addEventListener('load', () => setTimeout(land), { once: true }); document.fonts?.ready.then(() => setTimeout(land)); }
+  if (location.hash) { const land = () => go(location.hash); if (document.readyState === 'complete') land(); else addEventListener('load', () => setTimeout(land), { once: true }); document.fonts?.ready.then(() => setTimeout(land));
+    // The browser's own jump to the anchor can come last, so land once more when the scene opens, unless the visitor has moved.
+    let moved = false; for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, () => { moved = true; }, { once: true, passive: true });
+    opened.then(() => setTimeout(() => { if (!moved) land(); }, 50)); }
 }

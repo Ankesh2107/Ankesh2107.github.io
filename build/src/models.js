@@ -15,7 +15,7 @@ async function load(url) {
 }
 
 export async function addProps(scene, { uniforms, stone, lamps, glow, random: r }) {
-  const geo = await load('assets/models/props.glb'); draco.dispose();
+  const geo = await load('assets/models/props.glb' + new URL(import.meta.url).search); draco.dispose();
   const dummy = new THREE.Object3D(), mats = [], group = new THREE.Group(); scene.add(group);
   const lambert = o => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o }); mats.push(m); return m; };
 

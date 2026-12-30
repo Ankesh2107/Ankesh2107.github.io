@@ -152,7 +152,7 @@ export function buildWell(scene, { lowEnd, onChange }) {
   // The ground arrives from the worker in sixteen slices, so the ones behind the camera are skipped.
   const lampGeo = new THREE.BufferGeometry(), ground = new THREE.Group(), wires = new THREE.Group(); wires.visible = false; scene.add(ground, wires);
   const terrain = new Promise((done, fail) => {
-    const w = new Worker(new URL('rock.js', document.baseURI), { type: 'module' });
+    const w = new Worker(new URL('rock.js' + new URL(import.meta.url).search, document.baseURI), { type: 'module' });
     w.onerror = fail; w.onmessage = ({ data: { sectors, cols, rows, lamps } }) => {
       const ix = new Uint16Array((cols - 1) * (rows - 1) * 6); let q = 0;
       for (let j = 0; j < rows - 1; j++) for (let c = 0; c < cols - 1; c++) { const a = j * cols + c, b = a + 1, d = a + cols, e = d + 1; if ((j + c) & 1) ix.set([a, b, d, b, e, d], q); else ix.set([a, b, e, a, e, d], q); q += 6; }

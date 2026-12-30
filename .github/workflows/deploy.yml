@@ -16,6 +16,8 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+      # A new address for every version, so browsers never mix old and new files.
+      - run: find ../site -name '*.html' -exec sed -i -E "s/((src|href)=\"[^\":]*\.(js|css))\"/\1?v=${GITHUB_SHA::7}\"/g" {} +
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
       - id: pages

@@ -139,7 +139,7 @@ function start() {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     sy = reduced ? scrollY : Math.abs(scrollY - sy) > VH * 6 ? scrollY : lerp(sy, scrollY, 1 - Math.exp(-dt * 7)); if (Math.abs(scrollY - sy) < 0.3) sy = scrollY;
     const below = scrollY > indexTop - 40; root.classList.toggle('below', below); if (below) root.classList.remove('in-well');
-    if (sy > indexTop + 40 && !dirty) return; // the well is out of sight
+    if (sy >= indexTop && !dirty) return; // the well is out of sight
     dirty = Math.max(0, dirty - 1);
     sample(sy); px = lerp(px, mx, 1 - Math.exp(-dt * 3)); py = lerp(py, my, 1 - Math.exp(-dt * 3));
     let { theta, r, y, pitch, fov, ox, oy } = P;

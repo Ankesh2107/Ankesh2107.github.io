@@ -254,16 +254,16 @@ export function buildWell(scene, { lowEnd }) {
 export function buildCloth(w, h, texture) {
   const g = new THREE.Group(), u = { map: { value: texture }, uReveal: { value: 0 }, uTime: uniforms.uTime, uSize: { value: new THREE.Vector2(w, h) }, uGlow: { value: 1 }, uFlat: { value: 0 }, uVideo: { value: 0 } };
   const cloth = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 48, 28), new THREE.ShaderMaterial({
-    uniforms: u, side: THREE.DoubleSide,
+    uniforms: u, side: THREE.DoubleSide, transparent: true,
     vertexShader: `uniform float uReveal,uTime,uFlat; uniform vec2 uSize; varying vec2 vUv; varying float vS;
       void main(){ vUv=uv; float d=1.-uv.y; float e=min(d,uReveal); vec3 p=position; p.y=uSize.y*.5-e*uSize.y;
         float amp=.20*d*(1.-uFlat); float ph=uv.x*5.5+d*2.2-uTime*1.15; p.z+=sin(ph)*amp+sin(uv.x*13.-uTime*1.7)*amp*.22; vS=cos(ph)*amp;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`,
     fragmentShader: `uniform sampler2D map; uniform float uReveal,uGlow,uVideo; uniform vec2 uSize; varying vec2 vUv; varying float vS;
-      void main(){ if(1.-vUv.y>uReveal+.002) discard; vec2 b=min(vUv,1.-vUv)*uSize; float edge=step(min(b.x,b.y),.13); vec2 iuv=(vUv-.13/uSize)/(1.-.26/uSize);
+      void main(){ if(1.-vUv.y>uReveal+.002) discard; vec2 b=min(vUv,1.-vUv)*uSize; vec2 px=fwidth(vUv*uSize); float edge=1.-min(smoothstep(.13-px.x,.13+px.x,b.x),smoothstep(.13-px.y,.13+px.y,b.y)); float rim=smoothstep(0.,px.x*1.5,b.x); vec2 iuv=(vUv-.13/uSize)/(1.-.26/uSize);
         vec3 c=texture2D(map,iuv).rgb; if(uVideo>.5) c=pow(c,vec3(2.2)); vec2 wv=vUv*uSize*34.; float weave=.97+.03*sin(wv.x*6.283)*sin(wv.y*6.283);
         c=mix(c,vec3(.95,.36,.03),edge)*weave*(1.+vS*.7); if(!gl_FrontFacing) c=vec3(.20,.07,.03);
-        gl_FragColor=vec4(c*uGlow,1.);
+        gl_FragColor=vec4(c*uGlow,rim);
         #include <colorspace_fragment>
       }`,
   })); cloth.frustumCulled = false; g.add(cloth);

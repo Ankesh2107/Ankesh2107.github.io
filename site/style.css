@@ -23,7 +23,7 @@ h1, h2, h3 { font-weight: 800; font-stretch: 125%; line-height: .98; letter-spac
 .veil { position: fixed; inset: 0; z-index: 20; background: #f1c9a8; display: grid; place-content: center; transition: opacity 1s ease .1s, visibility 0s 1.2s; }
 .veil i { display: block; width: 9rem; height: 4.5rem; background: repeating-linear-gradient(90deg, var(--ink) 0 .75rem, transparent .75rem 1.5rem); clip-path: polygon(0 0, 100% 0, 83.3% 33%, 66.6% 66%, 50% 100%, 33.3% 66%, 16.6% 33%); animation: fill 1.4s cubic-bezier(.6, 0, .2, 1) infinite alternate; }
 @keyframes fill { from { opacity: .25; transform: translateY(-.5rem); } to { opacity: 1; } }
-.ready .veil { opacity: 0; visibility: hidden; }
+.ready .veil { opacity: 0; visibility: hidden; } .ready .veil i { animation-play-state: paused; }
 
 /* header */
 header { position: fixed; z-index: 21; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 1.1rem var(--pad); color: var(--fg); transition: color .5s; pointer-events: none; }
@@ -146,7 +146,7 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1r
   .hero-copy { flex-direction: column; align-items: stretch; gap: 0; }
   .hero-copy .acts { gap: 0; } .hero-copy .go { flex: 1; text-align: center; } .hero-copy .go.alt { background: #4a2a6b; }
   .xray, #built { display: none; } .wired .xray, .wired #built { display: block; }
-  .try-head, .desk { grid-template-columns: minmax(0, 1fr); } .sheet textarea { min-height: 26.5rem; font-size: .68rem; padding-inline: .55rem; }
+  .try-head, .desk { grid-template-columns: minmax(0, 1fr); } .sheet textarea { min-height: 26.5rem; font-size: min(.68rem, 2.72vw); padding-inline: .55rem; }
   .logbook :is(td, th) { padding: 0 .28rem; height: 2.7rem; } .logbook :is(td, th):first-child { padding-left: .7rem; } .logbook table { font-stretch: 84%; } .logbook tbody td { font-size: .86rem; } .logbook thead th { font-size: .8rem; } .logbook i { display: none; } .roster label { padding-inline: .55rem; } .logbook caption { padding-inline: .7rem; }
   .pin { align-items: flex-end; padding: 0; }
   .stop .copy, .stop:nth-of-type(odd) .copy { width: 100%; margin: 0; padding: 2.5rem var(--pad) max(2rem, env(safe-area-inset-bottom)); }

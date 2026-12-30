@@ -3,12 +3,12 @@ import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import letters from '../letters.json';
 import { addProps } from './models.js';
+import { loadSets, mapped, stone, uniforms } from './materials.js';
 
 import { H, S0, WATER_Y, half } from './terrain.js';
 export { H, WATER_Y, half };
 
-const DEPTH = -WATER_Y, STONE = new THREE.Color('#ffffff');
-const uniforms = { uTime: { value: 0 }, uNoise: { value: null }, uSky: { value: new THREE.Color('#f1c9a8') }, uWire: { value: 0 } };
+const DEPTH = -WATER_Y;
 export const shared = uniforms;
 
 function rng(seed) { return () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822519) + 0x9e3779b9 | 0) >>> 0) / 4294967296; }
@@ -30,78 +30,6 @@ function noiseTexture() {
   const t = new THREE.DataTexture(data, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
   return t;
-}
-
-// One material for the ground and for the painted name. `rock` adds the coloured layers and baked light.
-export function stoneMaterial(color = STONE, rock = false) {
-  const m = new THREE.MeshLambertMaterial({ color });
-  if (rock) m.defines = { ROCK: 1 };
-  m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, uniforms);
-    s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;\n#ifdef ROCK\nattribute vec3 info; varying vec3 vInfo;\n#endif')
-      .replace('#include <project_vertex>', `#include <project_vertex>
-        vWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * objectNormal);
-        #ifdef ROCK
-          vInfo = info;
-        #endif`);
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>
-        varying vec3 vWp; varying vec3 vWn; uniform sampler2D uNoise; uniform vec3 uSky; uniform float uTime, uWire;
-        #ifdef ROCK
-          varying vec3 vInfo;
-        #endif
-        float tri(vec3 p, vec3 w){ return texture2D(uNoise, p.zy).r * w.x + texture2D(uNoise, p.xz).r * w.y + texture2D(uNoise, p.xy).r * w.z; }
-        float gRelief; vec3 gBlend;`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        vec3 bw = pow(abs(normalize(vWn)), vec3(4.0)); bw /= bw.x + bw.y + bw.z; gBlend = bw;
-        float near = 1.0 - smoothstep(18.0, 95.0, length(vWp - cameraPosition));
-        vec3 sharp = bw.y > 0.55 ? vWp.xzy : bw.x > bw.z ? vWp.zyx : vWp.xyz;
-        float n1 = texture2D(uNoise, sharp.xy * 0.021 + sharp.z * 0.013).r, n2 = tri(vWp * 0.16 + 0.3, bw), n3 = near > 0.0 ? mix(0.5, textureGrad(uNoise, sharp.xy * 0.75, dFdx(vWp.xy) * 0.75, dFdy(vWp.xy) * 0.75).r, near) : 0.5;
-        #ifdef ROCK
-          float b = vInfo.x + (n2 - 0.5) * 0.9, sand = smoothstep(-5.5, 0.5, vWp.y) * smoothstep(0.35, 0.8, vWn.y);
-          float w1 = texture2D(uNoise, vec2(b * 0.021, 0.37)).r, w2 = texture2D(uNoise, vec2(b * 0.093, 0.71)).r, w3 = texture2D(uNoise, vec2(b * 0.41, 0.13)).r;
-          vec3 rockC = mix(vec3(0.50, 0.150, 0.070), vec3(0.80, 0.375, 0.165), smoothstep(0.25, 0.7, w1));
-          rockC = mix(rockC, vec3(0.93, 0.62, 0.36), smoothstep(0.56, 0.80, w2) * 0.75);
-          rockC = mix(rockC, vec3(0.34, 0.095, 0.075), smoothstep(0.44, 0.22, w2) * 0.6);
-          float w4 = texture2D(uNoise, vec2(b * 1.3 + n1 * 0.2, 0.55)).r; rockC *= 0.90 + 0.2 * w4; rockC *= 0.86 + 0.28 * w3;
-          float varnish = smoothstep(0.55, 0.8, texture2D(uNoise, vec2((vWp.x + vWp.z) * 0.035, vWp.y * 0.007)).r) * (1.0 - bw.y);
-          rockC *= 1.0 - 0.35 * varnish;
-          float blow = texture2D(uNoise, vWp.xz * 0.018).r;
-          vec2 dir = vec2(0.52, 0.85); float rp = sin(dot(vWp.xz, dir) * 5.2 + blow * 26.0 + n2 * 2.5);
-          float ripple = rp * near * smoothstep(0.75, 0.97, vWn.y);
-          vec3 sandC = mix(vec3(0.74, 0.37, 0.175), vec3(0.88, 0.545, 0.31), n1) * (1.0 + ripple * 0.05);
-          diffuseColor.rgb *= mix(rockC, sandC, sand) * (0.86 + 0.20 * n2 + 0.08 * n3);
-          gRelief = mix(w3 * 0.24 + w4 * 0.10 + n2 * 0.12 + n3 * 0.022, ripple * 0.018 + n3 * 0.012, sand);
-          float damp = smoothstep(${(WATER_Y + 5).toFixed(2)}, ${WATER_Y.toFixed(2)}, vWp.y + n2 * 2.0);
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.32, 0.46, 0.38), damp);
-        #else
-          diffuseColor.rgb *= 0.74 + 0.22 * n1 + 0.24 * n2 + 0.12 * n3; gRelief = n2 * 0.12 + n3 * 0.05;
-        #endif`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        { vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition); float hx = dFdx(gRelief), hy = dFdy(gRelief);
-          vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); vec3 g = sign(det) * (hx * r1 + hy * r2);
-          float keep = near; normal = normalize(mix(normal, normalize(abs(det) * normal + g), keep)); }`)
-      .replace('#include <opaque_fragment>', `
-        float dp = clamp(-vWp.y / ${DEPTH.toFixed(2)}, 0.0, 1.0), below = step(vWp.y, -0.01);
-        #ifdef ROCK
-          outgoingLight *= mix(0.45, 1.0, vInfo.y);
-        #endif
-        outgoingLight *= mix(vec3(1.0), vec3(0.36, 0.45, 0.62), pow(dp, 0.75));
-        #ifdef ROCK
-          float flick = 0.92 + 0.08 * sin(uTime * 5.0 + floor(vWp.x * 0.12) * 2.1 + floor(vWp.y * 0.2) * 1.7);
-          outgoingLight += diffuseColor.rgb * vec3(1.0, 0.50, 0.17) * vInfo.z * smoothstep(0.24, 0.5, dp) * flick * 2.0 * (0.45 + 2.3 * gRelief);
-        #endif
-        float dist = length(vWp - cameraPosition);
-        float haze = (1.0 - exp(-max(dist - 95.0, 0.0) * 0.0060)) * (1.0 - below * 0.8);
-        #ifndef ROCK
-          haze *= 0.25;
-        #endif
-        outgoingLight = mix(outgoingLight, uSky, haze);
-        if (uWire > 0.5) outgoingLight = mix(mix(vec3(0.95, 0.36, 0.14), vec3(1.0, 0.66, 0.30), vWn.y * 0.5 + 0.5), vec3(0.03, 0.015, 0.06), clamp(1.0 - exp(-dist * 0.010), 0.0, 0.78));
-        #include <opaque_fragment>`);
-  };
-  return m;
 }
 
 function letterShapes(g) {
@@ -145,9 +73,9 @@ export function buildName(material, portrait) {
   return g;
 }
 
-export function buildWell(scene, { lowEnd, onChange }) {
+export function buildWell(scene, { lowEnd, anisotropy, renderer, onChange }) {
   uniforms.uNoise.value = noiseTexture();
-  const rock = stoneMaterial(STONE, true), r = rng(42), size = 62;
+  const maps = loadSets({ lowEnd, anisotropy }), rock = stone({ ground: true, scale: 0.17, bump: 1.1 }), r = rng(42), size = 62;
 
   // The ground arrives from the worker in sixteen slices, so the ones behind the camera are skipped.
   const lampGeo = new THREE.BufferGeometry(), ground = new THREE.Group(), wires = new THREE.Group(); wires.visible = false; scene.add(ground, wires);
@@ -179,7 +107,7 @@ export function buildWell(scene, { lowEnd, onChange }) {
 
   // Water: planar reflection bent by moving noise.
   const water = new Reflector(new THREE.PlaneGeometry(size, size), {
-    textureWidth: lowEnd ? 384 : 768, textureHeight: lowEnd ? 384 : 768, clipBias: 0.003,
+    textureWidth: lowEnd ? 384 : 640, textureHeight: lowEnd ? 384 : 640, clipBias: 0.003,
     shader: {
       name: 'Water', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uTime: { value: 0 }, uNoise: { value: null } },
       vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW; void main(){ vUv=textureMatrix*vec4(position,1.); vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
@@ -194,24 +122,31 @@ export function buildWell(scene, { lowEnd, onChange }) {
     },
   });
   water.material.uniforms.uNoise.value = uniforms.uNoise.value;
+  // The ripples hide fine detail, so the mirrored canyon is drawn without its photo maps.
+  const mirror = water.onBeforeRender; water.onBeforeRender = function (...a) { uniforms.uLite.value = 1; mirror.apply(this, a); uniforms.uLite.value = 0; };
   water.rotation.x = -Math.PI / 2; water.position.y = WATER_Y; scene.add(water);
-  const still = new THREE.Mesh(water.geometry, new THREE.MeshBasicMaterial({ color: '#12403e' })); still.rotation.x = -Math.PI / 2; still.position.y = WATER_Y; scene.add(still);
+  const still = new THREE.Mesh(water.geometry, new THREE.MeshPhysicalMaterial({ color: '#0c3432', roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 0.35 })); still.rotation.x = -Math.PI / 2; still.position.y = WATER_Y; scene.add(still);
 
   // Sky dome.
   const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, uniforms: { uNoise: uniforms.uNoise },
+    side: THREE.BackSide, depthWrite: false, uniforms: { uNoise: uniforms.uNoise, uEnv: { value: 0 } },
     vertexShader: `varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader: `varying vec3 vP; uniform sampler2D uNoise; void main(){ vec3 d=normalize(vP); float h=max(d.y,0.); vec3 c=mix(vec3(.945,.788,.659),vec3(.90,.66,.60),smoothstep(0.,.22,h)); c=mix(c,vec3(.52,.50,.70),smoothstep(.15,.95,h)); float cl=texture2D(uNoise,d.xz/(d.y+.35)*.16).r; c=mix(c,vec3(1.,.90,.80),smoothstep(.52,.86,cl)*.55*smoothstep(.04,.35,h)); if(cameraPosition.y<${WATER_Y.toFixed(2)}) c*=smoothstep(.0,.06,d.y)*.9+.1; gl_FragColor=vec4(pow(c,vec3(2.2)),1.);
+    fragmentShader: `varying vec3 vP; uniform sampler2D uNoise; uniform float uEnv; void main(){ vec3 d=normalize(vP); float h=max(d.y,0.); vec3 c=mix(vec3(.945,.788,.659),vec3(.90,.66,.60),smoothstep(0.,.22,h)); c=mix(c,vec3(.52,.50,.70),smoothstep(.15,.95,h)); float cl=texture2D(uNoise,d.xz/(d.y+.35)*.16).r; c=mix(c,vec3(1.,.90,.80),smoothstep(.52,.86,cl)*.55*smoothstep(.04,.35,h)); if(cameraPosition.y<${WATER_Y.toFixed(2)}) c*=smoothstep(.0,.06,d.y)*.9+.1; c=mix(c,vec3(.62,.36,.24),uEnv*smoothstep(.02,-.2,d.y)); gl_FragColor=vec4(pow(c,vec3(2.2)),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
   })); scene.add(sky);
 
-  let wired = false, props; const paint = stoneMaterial(new THREE.Color('#e4481c')), carved = stoneMaterial(new THREE.Color('#d08a5c'));
+  // What shiny and rough surfaces reflect: this same sky, with warm ground below it.
+  const studio = new THREE.Scene(), dome = new THREE.Mesh(sky.geometry, sky.material.clone()), pm = new THREE.PMREMGenerator(renderer);
+  dome.material.uniforms.uNoise = uniforms.uNoise; dome.material.uniforms.uEnv.value = 1; studio.add(dome);
+  scene.environment = pm.fromScene(studio, 0.02, 1, 900).texture; scene.environmentIntensity = 0.3; pm.dispose(); dome.material.dispose();
+
+  let wired = false, props; const paint = stone({ color: '#dd3f17', scale: 0.12, roughness: 0.72, bump: 0.7 }), carved = stone({ color: '#d08a5c', scale: 0.3, roughness: 0.95 });
   // The page works without the models, so a failed download only leaves the canyon empty.
   const models = terrain.then(spots => addProps(scene, { uniforms, stone: carved, lamps: spots, glow: lampGeo, random: r })).then(p => { props = p; if (wired) p.wire(true); onChange(); }).catch(e => console.warn('Models did not load', e));
   return {
-    rock, paint, water, lamps, terrain, models,
+    rock, paint, water, lamps, terrain, models, maps,
     wire(on) { paint.wireframe = carved.wireframe = on; ground.visible = !on; wires.visible = on; props?.wire(on); uniforms.uWire.value = on ? 1 : 0; sky.visible = !on; wired = on; },
     update(t, camY, reflect) {
       uniforms.uTime.value = t; water.material.uniforms.uTime.value = t;
@@ -237,9 +172,9 @@ export function buildCloth(w, h, texture) {
         #include <colorspace_fragment>
       }`,
   })); cloth.frustumCulled = false; g.add(cloth);
-  const brass = new THREE.MeshStandardMaterial({ color: '#8a5a24', roughness: 0.45, metalness: 0.5, emissive: '#3a1c05' }), cy = new THREE.CylinderGeometry(1, 1, 1, 14);
+  const brass = mapped('metal', { color: new THREE.Color(2.3, 1.3, 0.55), roughness: 0.7, emissive: '#2a1303' }, [1, 8]), cy = new THREE.CylinderGeometry(1, 1, 1, 32);
   const rod = new THREE.Mesh(cy, brass); rod.rotation.z = Math.PI / 2; rod.scale.set(0.11, w + 1.2, 0.11); rod.position.y = h / 2 + 0.05; g.add(rod);
   for (const s of [-1, 1]) { const rope = new THREE.Mesh(cy, brass); rope.scale.set(0.03, 4, 0.03); rope.position.set(s * w * 0.42, h / 2 + 2, 0); g.add(rope); }
-  const roll = new THREE.Mesh(cy, new THREE.MeshStandardMaterial({ color: '#e0701c', roughness: 0.9, emissive: '#5a1c02' })); roll.rotation.z = Math.PI / 2; g.add(roll);
+  const roll = new THREE.Mesh(cy, mapped('linen', { color: new THREE.Color(2.6, 0.72, 0.12), metalness: 0, emissive: '#4a1602' }, [2, 10])); roll.rotation.z = Math.PI / 2; g.add(roll);
   return { group: g, u, set(rev) { u.uReveal.value = rev; const rad = 0.09 + 0.34 * Math.sqrt(1 - rev); roll.scale.set(rad, w + 0.04, rad); roll.position.set(0, h / 2 - rev * h, 0.05); } };
 }

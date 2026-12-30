@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { dune, WATER_Y } from './terrain.js';
+import { mapped } from './materials.js';
 
 const draco = new DRACOLoader().setDecoderPath('assets/draco/').setWorkerLimit(2);
 const loader = new GLTFLoader().setDRACOLoader(draco);
@@ -17,7 +18,6 @@ async function load(url) {
 export async function addProps(scene, { uniforms, stone, lamps, glow, random: r }) {
   const geo = await load('assets/models/props.glb' + new URL(import.meta.url).search); draco.dispose();
   const dummy = new THREE.Object3D(), mats = [], group = new THREE.Group(); scene.add(group);
-  const lambert = o => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o }); mats.push(m); return m; };
 
   // Pavilions on the rim give the canyon a scale.
   for (const [x, z, s] of [[-74, -70, 1.15], [76, -66, 1], [-72, 16, 1], [73, 22, 1.1], [-88, -26, 0.9], [90, -22, 1.2]]) {
@@ -26,7 +26,7 @@ export async function addProps(scene, { uniforms, stone, lamps, glow, random: r 
   }
 
   // Lamps, batched by neighbourhood so the ones out of view cost nothing.
-  const clay = lambert({ emissive: '#ff7a24', emissiveIntensity: 0.10 }), fire = new THREE.MeshBasicMaterial({ color: '#ffc765', toneMapped: false }), sets = new Map(), tips = [], tip = new THREE.Vector3(); mats.push(fire);
+  const clay = mapped('rock', { vertexColors: true, side: THREE.DoubleSide, color: new THREE.Color(1.7, 2.1, 2.6), metalness: 0, roughness: 0.8, emissive: '#ff7a24', emissiveIntensity: 0.08 }, [1.2, 1.2]), fire = new THREE.MeshStandardMaterial({ color: '#000000', roughness: 1, emissive: '#ffc765', toneMapped: false }), sets = new Map(), tips = [], tip = new THREE.Vector3(); mats.push(clay, fire);
   for (let i = 0; i < lamps.length; i += 3) { const [x, y, z] = lamps.slice(i, i + 3), key = Math.floor((Math.atan2(z, x) / Math.PI + 1) * 3.999) * 10 + Math.floor(-y / 17); if (!sets.has(key)) sets.set(key, []); sets.get(key).push([x, y, z]); }
   for (const set of sets.values()) {
     const a = new THREE.InstancedMesh(geo.lamp, clay, set.length), b = new THREE.InstancedMesh(geo.flame, fire, set.length);
@@ -38,20 +38,22 @@ export async function addProps(scene, { uniforms, stone, lamps, glow, random: r 
 
   // Marigolds drifting on the water.
   const N = 64, fl = Array.from({ length: N }, () => { const a = r() * 6.28, d = Math.pow(r(), 0.6) * 15; return [Math.cos(a) * d, Math.sin(a) * d, 0.5 + r() * 0.6, r() * 6.28]; });
-  const flowers = new THREE.InstancedMesh(geo.marigold, lambert({ color: '#ffb27a', emissive: '#7a2600', emissiveIntensity: 0.3 }), N); flowers.frustumCulled = false; group.add(flowers);
+  const flowers = new THREE.InstancedMesh(geo.marigold, new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, color: '#ff9552', roughness: 0.78, sheen: 0.35, sheenRoughness: 0.5, sheenColor: '#ff7a2a', emissive: '#7a2600', emissiveIntensity: 0.3 }), N); mats.push(flowers.material); flowers.frustumCulled = false; group.add(flowers);
 
   // Birds crossing the opening; the wings bend more towards the tips.
   const B = 22, seeds = new Float32Array(B * 2); for (let i = 0; i < B; i++) seeds.set([i + r(), r()], i * 2);
   const bg = new THREE.InstancedBufferGeometry(); bg.setIndex(geo.bird.index); for (const k of ['position', 'normal']) bg.setAttribute(k, geo.bird.attributes[k]); bg.setAttribute('seed', new THREE.InstancedBufferAttribute(seeds, 2)); bg.instanceCount = B;
-  const birds = new THREE.Mesh(bg, new THREE.ShaderMaterial({
-    uniforms: { uTime: uniforms.uTime }, side: THREE.DoubleSide,
-    vertexShader: `attribute vec2 seed; uniform float uTime; varying float vL;
-      void main(){ float a=uTime*(.09+.05*seed.y)+seed.x*.29+seed.y*1.7; float R=20.+22.*fract(seed.x*.37); vec3 c=vec3(cos(a)*R,3.+13.*fract(seed.x*.71)+sin(uTime*.4+seed.x)*1.5,sin(a)*R*.7-26.);
-        vec3 p=position; float w=max(abs(p.x)-.12,0.), beat=uTime*(6.+2.*seed.y)+seed.x*5., glide=smoothstep(-.3,.5,sin(uTime*.5+seed.x*2.3)); p.y+=glide*(sin(beat)*w*.55+sin(beat-1.1)*w*w*.16); 
-        float q=-a; mat2 m=mat2(cos(q),sin(q),-sin(q),cos(q)); p.xz=m*p.xz; vec3 n=normal; n.xz=m*n.xz; vL=.5+.5*dot(normalize(n),normalize(vec3(-.6,.7,.5)));
-        gl_Position=projectionMatrix*viewMatrix*vec4(c+p*.42,1.); }`,
-    fragmentShader: `varying float vL; void main(){ gl_FragColor=vec4(mix(vec3(.05,.03,.08),vec3(.34,.22,.24),vL),1.);\n#include <colorspace_fragment>\n}`,
-  })); birds.frustumCulled = false; mats.push(birds.material); group.add(birds);
+  const plumage = new THREE.MeshStandardMaterial({ color: '#4a3a48', roughness: 0.62, side: THREE.DoubleSide });
+  plumage.onBeforeCompile = s => {
+    s.uniforms.uTime = uniforms.uTime;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 seed; uniform float uTime;')
+      .replace('#include <beginnormal_vertex>', `float turnA = uTime * (.09 + .05 * seed.y) + seed.x * .29 + seed.y * 1.7; mat2 turnM = mat2(cos(-turnA), sin(-turnA), -sin(-turnA), cos(-turnA));
+        vec3 objectNormal = normal; objectNormal.xz = turnM * objectNormal.xz;`)
+      .replace('#include <begin_vertex>', `float R = 20. + 22. * fract(seed.x * .37); vec3 c = vec3(cos(turnA) * R, 3. + 13. * fract(seed.x * .71) + sin(uTime * .4 + seed.x) * 1.5, sin(turnA) * R * .7 - 26.);
+        vec3 p = position; float w = max(abs(p.x) - .12, 0.), beat = uTime * (6. + 2. * seed.y) + seed.x * 5., glide = smoothstep(-.3, .5, sin(uTime * .5 + seed.x * 2.3)); p.y += glide * (sin(beat) * w * .55 + sin(beat - 1.1) * w * w * .16);
+        p.xz = turnM * p.xz; vec3 transformed = c + p * .42;`);
+  };
+  const birds = new THREE.Mesh(bg, plumage); birds.frustumCulled = false; mats.push(birds.material); group.add(birds);
 
   return {
     wire(on) { for (const m of mats) m.wireframe = on; },

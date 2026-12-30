@@ -12,11 +12,11 @@ def catmull(p, n):
             t = k / n; r.append(tuple(0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3) for j in range(len(b))))
     return r + [p[-1]]
 class M:
-    def __init__(s): s.v = []; s.f = []; s.c = []
+    def __init__(s): s.v = []; s.f = []; s.c = []; s.t = []
     def grid(s, nu, nv, fn, wrap=False, col=(1, 1, 1)):
         o = len(s.v)
         for j in range(nv):
-            for i in range(nu): u, v = i / (nu if wrap else nu - 1), j / (nv - 1); s.v.append(fn(u, v)); s.c.append(col(u, v) if callable(col) else col)
+            for i in range(nu): u, v = i / (nu if wrap else nu - 1), j / (nv - 1); s.v.append(fn(u, v)); s.t.append((u * 3, v * 2)); s.c.append(col(u, v) if callable(col) else col)
         for j in range(nv - 1):
             for i in range(nu if wrap else nu - 1): a, b = o + j * nu + i, o + j * nu + (i + 1) % nu; s.f.append((a, b, b + nu, a + nu))
     def lathe(s, prof, seg, at=(0, 0, 0), ribs=None, col=(1, 1, 1)):
@@ -24,10 +24,13 @@ class M:
         def fn(u, v):
             r, z = prof[round(v * (n - 1))][:2]; a = u * 2 * pi; k = ribs(a, z) if ribs else 1; return (at[0] + cos(a) * r * k, at[1] + sin(a) * r * k, at[2] + z)
         s.grid(seg, n, fn, True, col)
-    def done(s, name, sharp=40):
+    def done(s, name, sharp=40, uv=False):
         me = bpy.data.meshes.new(name); me.from_pydata(s.v, [], s.f); me.validate(); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
         ca = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
         for i, c in enumerate(s.c): ca.data[i].color = (*c, 1)
+        if uv:
+            l = me.uv_layers.new(name='UV')
+            for k in me.loops: l.data[k.index].uv = s.t[k.vertex_index]
         for x in bpy.context.view_layer.objects: x.select_set(x is o)
         bpy.context.view_layer.objects.active = o; bpy.ops.object.shade_smooth_by_angle(angle=math.radians(sharp))
         m = bpy.data.materials.new(name); m.use_nodes = True; m.use_backface_culling = False; me.materials.append(m); print('PROP', name, sum(len(p.vertices) - 2 for p in me.polygons)); return o
@@ -58,7 +61,7 @@ def bowl(u, v):
 d.grid(26, n, bowl, True, lambda u, v: (.62, .24, .10) if v < .62 else (.36, .12, .05))
 d.lathe([(0, .4), (.35, .4), (.69, .405)], 18, col=(.30, .13, .02))
 d.grid(6, 6, lambda u, v: (.55 + v * .55, cos(u * 2 * pi) * .05, .41 + v * v * .24 + sin(u * 2 * pi) * .05), True, (.85, .78, .62))
-d.done('lamp', 50)
+d.done('lamp', 50, True)
 fl = M(); fl.lathe(catmull([(0, 0), (.09, .06), (.14, .2), (.12, .38), (.06, .62), (.015, .84), (0, .92)], 2), 12, (1.1, 0, .62), col=(1, .72, .28)); fl.done('flame', 180)
 
 # Marigold: seven rings of ruffled petals, each petal its own curved sheet.
@@ -83,6 +86,6 @@ for sd in (-1, 1):
     b.grid(40, 7, wing)
 b.grid(25, 5, lambda u, v: ((u - .5) * (.12 + .62 * v), .45 + .62 * v - .10 * abs(u - .5) * v - .02 * abs(sin(u * pi * 6)) * v, .02 + .015 * cos((u - .5) * pi) * v)); b.done('bird', 60)
 
-bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_yup=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_texcoords=False, export_animations=False,
+bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_yup=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_texcoords=True, export_animations=False,
     export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=7, export_draco_position_quantization=13, export_draco_normal_quantization=9, export_draco_color_quantization=8)
 print('WROTE', out)

@@ -14,7 +14,7 @@ if (renderer) start();
 
 function start() {
   const lowEnd = matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4;
-  let W = root.clientWidth, VH = innerHeight, portrait = W / VH < 0.9, dpr = Math.min(devicePixelRatio || 1, 1.75, Math.sqrt((lowEnd ? 0.9e6 : 1.6e6) / (W * VH)));
+  let W = root.clientWidth, VH = innerHeight, portrait = W / VH < 0.9, dpr = Math.min(devicePixelRatio || 1, 1.75, Math.sqrt((lowEnd ? 0.8e6 : 1.4e6) / (W * VH)));
   renderer.setPixelRatio(dpr); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
   renderer.info.autoReset = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
 
@@ -22,8 +22,8 @@ function start() {
   const sun = new THREE.DirectionalLight('#ffd3a0', 4.3); sun.position.set(-78, 86, 74); sun.target.position.set(0, -14, -14); sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -92, right: 92, top: 80, bottom: -80, near: 10, far: 300 });
   sun.shadow.mapSize.setScalar(lowEnd ? 2048 : 4096); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.28; sun.shadow.radius = 3.5;
-  scene.add(sun, sun.target, new THREE.HemisphereLight('#a99cd8', '#a0583c', 1.55));
-  const well = buildWell(scene, { lowEnd, onChange() { dirty = 3; renderer.shadowMap.needsUpdate = true; } });
+  scene.add(sun, sun.target, new THREE.HemisphereLight('#a99cd8', '#a0583c', 1.05));
+  const well = buildWell(scene, { lowEnd, anisotropy: renderer.capabilities.getMaxAnisotropy(), renderer, onChange() { dirty = 3; renderer.shadowMap.needsUpdate = true; } });
   let name = buildName(well.paint, portrait); scene.add(name);
   if (location.search === '?perf') window.__scene = scene, window.__perf = n => { const gl = renderer.getContext(), px = new Uint8Array(4), t = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, cam); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return +((performance.now() - t) / n).toFixed(1); };
 
@@ -32,7 +32,7 @@ function start() {
   const filmCanvas = document.createElement('canvas'); filmCanvas.width = 880; filmCanvas.height = 440;
   const fctx = filmCanvas.getContext('2d', { alpha: false }), filmTex = prep(new THREE.CanvasTexture(filmCanvas)); filmTex.generateMipmaps = false; filmTex.minFilter = THREE.LinearFilter;
   const video = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, preload: 'none' });
-  const wait = []; well.terrain.catch(fallback);
+  const wait = []; well.terrain.catch(fallback); well.maps.then(() => { dirty = 3; });
   const cloths = stops.map((el, i) => {
     const L = i + 1, tier = 3 * L - 1, theta = i * Math.PI / 2, tall = el.dataset.kind === 'video', isFilm = el === film;
     const w = tall ? 4.3 : isFilm ? 12 : 10.8, h = tall ? 7.64 : isFilm ? 6 : 5.74;
@@ -163,7 +163,7 @@ function start() {
   }
 
   layout(); renderer.shadowMap.needsUpdate = true;
-  const ready = Promise.all([...wait.map(t => new Promise(r => { const c = () => t.image ? r() : setTimeout(c, 60); c(); })), Promise.all([well.terrain, well.models]).then(() => renderer.compileAsync(scene, cam)).catch(() => { })]);
+  const ready = Promise.all([...wait.map(t => new Promise(r => { const c = () => t.image ? r() : setTimeout(c, 60); c(); })), Promise.all([well.terrain, well.models, well.maps]).then(() => renderer.compileAsync(scene, cam)).catch(() => { })]);
   Promise.race([ready, new Promise(r => setTimeout(r, 7000))]).then(() => { requestAnimationFrame(t => { last = t; frame(t); requestAnimationFrame(t2 => { began = t2; root.classList.add('ready'); }); }); });
   $('#gl').addEventListener('webglcontextlost', e => { e.preventDefault(); fallback(); });
 

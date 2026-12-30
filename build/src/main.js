@@ -143,7 +143,7 @@ function start() {
 
   function frame(now) {
     if (stopped) return; requestAnimationFrame(frame);
-    const gap = now - last, dt = Math.min(0.1, gap / 1000); last = now;
+    const gap = now - last, dt = Math.min(0.5, gap / 1000); last = now;
     sy = reduced || Math.abs(scrollY - sy) > VH * 6 || (Math.abs(scrollY - sy) < 0.3 && Math.abs(ride.velocity) < 4) ? ride.snap(scrollY) : ride.step(scrollY, dt);
     const below = scrollY > indexTop - 40; root.classList.toggle('below', below); if (below) root.classList.remove('in-well');
     if (sy >= indexTop && !dirty) return; // the well is out of sight

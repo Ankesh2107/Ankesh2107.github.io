@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EGCA Pro, a case study by Ankesh Rai</title>
+<meta name="description" content="How EGCA Pro reads a pilot’s roster and fills in the regulator’s logbook website, which has no API.">
+<link rel="canonical" href="https://ankesh2107.github.io/work/egca-pro/">
+<meta property="og:type" content="article"><meta property="og:url" content="https://ankesh2107.github.io/work/egca-pro/">
+<meta property="og:title" content="EGCA Pro, a case study by Ankesh Rai"><meta property="og:description" content="How EGCA Pro reads a pilot’s roster and fills in the regulator’s logbook website, which has no API.">
+<meta property="og:image" content="https://ankesh2107.github.io/og.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#26143a">
+<link rel="icon" href="../../icon.svg">
+<link rel="preload" href="../../assets/fonts/anek-latin-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../work.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header><a href="../../">Ankesh Rai</a><nav aria-label="Main"><a href="../../#index">Projects</a><a href="../../#contact">Contact</a><a href="../../Ankesh_Rai_Resume.pdf">Resume</a></nav></header>
+<main id="main">
+<div class="top">
+  <h1>EGCA Pro</h1>
+  <div><p class="intro">Pilots in India copy every flight into eGCA, the aviation regulator’s website, one form at a time. EGCA Pro reads the roster and fills in the form. The pilot checks it and presses submit.</p><p class="links"><a href="../../#try">Try the roster reader</a><a href="https://github.com/Ankesh2107/egca-pro-mobile-manual">App code</a><a href="https://github.com/Ankesh2107/overlapsai-parser-py">Parser code</a></p><p class="stack">Electron on computers, React Native on phones, Python for the PDF</p></div>
+</div>
+<figure class="cloth"><img src="../../assets/shots/egca.webp" width="1280" height="680" alt="EGCA Pro on a computer. 16 sample flights are in the queue, two are done and the third is being filled in."><figcaption>The computer app with 16 invented flights loaded.</figcaption></figure>
+<section><h2>The problem</h2><div class="prose">
+<p>The website has no API, so there is nothing official to connect to. The only way in is the form a person uses.</p>
+<p>The roster and the form also disagree. A roster says DEL, but the form wants VIDP. A flight that lands at 01:25 belongs to the next day. The pilot’s role is written one way by the airline and another way by the regulator.</p>
+</div></section>
+<section><h2>How it works</h2><ol class="flow">
+<li><b>Roster PDF</b><span>A table drawn as loose words on a page</span></li>
+<li><b>Parser</b><span>Groups words into rows by height, keeps the last date it saw</span></li>
+<li><b>Flight queue</b><span>The app, with 296 airport codes translated</span></li>
+<li><b>Script in the page</b><span>Types into the real form and reports back by message</span></li>
+<li class="person"><b>The pilot</b><span>Checks the values, then submits or saves a draft</span></li>
+</ol></section>
+<section class="bug"><h2>The hardest bug: a form that wasn’t there yet</h2><div class="prose">
+<p>The website loads its form in pieces. My first version looked for a field once and gave up if it was missing. On a slow page the airport stayed empty and nothing told the pilot.</p>
+<p>Now the script keeps looking for up to three seconds. If an airport still can’t be filled, the app gets a message and warns the pilot.</p></div>
+<div class="pair"><figure class="code"><figcaption>Before</figcaption><pre tabindex="0"><code>const sel = el(fieldId);
+if (!sel) {
+  _log('Airport select not found:', fieldId);
+  return false;
+}</code></pre></figure><figure class="code"><figcaption>After</figcaption><pre tabindex="0"><code>const waitForEl = async (id, timeout = 3000) =&gt; {
+  const start = Date.now();
+  while (Date.now() - start &lt; timeout) {
+    const element = document.getElementById(id);
+    if (element) return element;
+    await sleep(100);
+  }
+  return null;
+};</code></pre></figure></div>
+<div class="prose"><p>There was a second trap. The dropdowns are drawn by a plugin that sits on top of the real field. Setting the real one changes nothing on screen, so the script also has to tell the plugin that something changed.</p></div></section>
+<section><h2>Where it stands</h2><div class="prose">
+<ul><li>The parser has 14 tests in Python and 5 in JavaScript. Both versions must find the same 16 flights in the same PDF.</li>
+<li>The phone app has 4 tests for flight times, formatting, airports and the injected script.</li>
+<li>The password stays in the phone’s secure storage. The app has no server.</li></ul>
+<p>The weak point is the website itself. If the regulator changes the page, the script needs an update. Next I’d add a saved copy of the form to test against, so a change shows up before a pilot finds it.</p>
+</div></section>
+</main>
+<footer><a class="next" href="../realty-ai/">Next: Realty AI</a><p><a href="mailto:ankeshrai2003@gmail.com">Email me</a><a href="../../">Back to the stepwell</a></p></footer>
+</body>
+</html>

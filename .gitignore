@@ -1,0 +1,7 @@
+node_modules/
+_sources/
+resume/
+*.log
+site/app.js
+site/try.js
+Open portfolio.cmd

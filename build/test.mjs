@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { parseLines, minutes } from './src/roster.js';
+
+const root = new URL('../site/', import.meta.url), read = p => readFileSync(new URL(p, root), 'utf8');
+const airports = JSON.parse(readFileSync(new URL('src/airports.json', import.meta.url), 'utf8'));
+const pages = ['index.html', ...readdirSync(new URL('work/', root), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => `work/${d.name}/index.html`)];
+
+test('the parser gives the same flights as the published one', () => {
+  for (const c of JSON.parse(readFileSync(new URL('roster-cases.json', import.meta.url), 'utf8'))) assert.deepEqual(parseLines(c.lines), c.flights, c.name);
+});
+
+test('the sample roster on the page is consistent', () => {
+  const flights = parseLines(read('index.html').match(/<textarea[^>]*>([^<]*)/)[1].split('\n'));
+  assert.equal(flights.length, 5);
+  for (const f of flights) {
+    assert.equal((minutes(f.arrTime) - minutes(f.depTime) + 1440) % 1440, minutes(f.flightTime), f.flightNumber);
+    assert.ok(airports[f.departure] && airports[f.arrival]);
+  }
+});
+
+test('every local link and file on every page exists', () => {
+  assert.equal(pages.length, 4);
+  for (const page of pages) {
+    const base = new URL(page, root);
+    for (const [, ref] of read(page).matchAll(/\b(?:href|src|poster)="([^"]+)"/g)) {
+      if (/^(https?:|mailto:)/.test(ref)) continue;
+      const url = new URL(ref, base), id = url.hash.slice(1); url.hash = '';
+      const file = url.pathname.endsWith('/') ? new URL('index.html', url) : url;
+      assert.ok(existsSync(file), `${page} -> ${ref}`);
+      if (id) assert.ok(readFileSync(file, 'utf8').includes(`id="${id}"`), `${page} -> ${ref}`);
+    }
+  }
+});

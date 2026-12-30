@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en" class="flat" data-tone="light">
+<head>
+<meta charset="utf-8">
+<script>document.documentElement.className = "gl"</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ankesh Rai, full-stack and AI automation developer</title>
+<meta name="description" content="Full-stack and AI automation developer in Jabalpur, India. Pilot logbooks, multilingual sales agents and shared spreadsheets, with live demos and case studies.">
+<link rel="canonical" href="https://ankesh2107.github.io/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ankesh2107.github.io/">
+<meta property="og:title" content="Ankesh Rai, full-stack and AI automation developer">
+<meta property="og:description" content="Six projects down a stepwell, drawn live in your browser. Live demos, case studies and code.">
+<meta property="og:image" content="https://ankesh2107.github.io/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The name Ankesh Rai in tall red letters on the rim of a deep stone stepwell">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f1c9a8">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="assets/fonts/anek-latin-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#index">Skip the 3D part, go to all projects</a>
+<div class="veil" aria-hidden="true"><i></i></div>
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<header>
+  <a href="#top">Ankesh Rai</a>
+  <nav aria-label="Main"><a href="#index">Projects</a><a href="#try">Try it</a><a href="#contact">Contact</a><a href="Ankesh_Rai_Resume.pdf">Resume</a></nav>
+</header>
+
+<nav class="gauge" aria-label="Projects by depth">
+  <a href="#p-egca"><span>EGCA Pro</span></a>
+  <a href="#p-realty"><span>Realty AI</span></a>
+  <a href="#p-business"><span>Business OS</span></a>
+  <a href="#p-grants"><span>GrantPulse</span></a>
+  <a href="#p-tiptoe"><span>Tiptoe</span></a>
+  <a href="#p-dandak"><span>Dandak Van</span></a>
+  <p aria-hidden="true"><b id="depth">0</b> m down</p>
+</nav>
+
+<button class="xray" type="button" aria-expanded="false" aria-controls="built">How it’s built</button>
+<aside id="built" aria-label="How this page is built" hidden>
+  <dl>
+    <div><dt>Frames a second</dt><dd id="b-fps">0</dd></div>
+    <div><dt>Triangles</dt><dd id="b-tri">0</dd></div>
+    <div><dt>Draw calls</dt><dd id="b-calls">0</dd></div>
+    <div><dt>Drawing at</dt><dd id="b-res">0</dd></div>
+  </dl>
+  <p>There are no 3D model files. Code places every step, and the stone is a small shader over boxes. If your device falls behind, the page draws fewer pixels.</p>
+  <p><a href="https://github.com/Ankesh2107/Ankesh2107.github.io">Source code</a></p>
+</aside>
+
+<main>
+  <section id="top">
+    <h1 class="sr">Ankesh Rai, full-stack and AI automation developer</h1>
+    <div class="hero-copy">
+      <div class="lead">
+        <p class="role">Full-stack and AI automation developer</p>
+        <p>I build software that takes over repetitive work: pilot logbooks, property sales chats, shared spreadsheets.</p>
+        <p class="facts">B.Tech in computer engineering, 2026. I’m in Jabalpur, India. Remote suits me best, and I’ll relocate for the right job.</p>
+      </div>
+      <div class="acts"><a class="go" href="#p-egca">See the work</a><a class="go alt" href="Ankesh_Rai_Resume.pdf">Resume</a></div>
+    </div>
+  </section>
+
+  <section class="stop" id="p-egca"><div class="pin"><div class="copy">
+    <h2>EGCA Pro</h2>
+    <p>Pilots in India copy every flight by hand into the regulator’s website. EGCA Pro reads the roster PDF, fills in the forms and leaves the submit button to the pilot.</p>
+    <p class="stack">Electron, React Native, Python</p>
+    <p class="links"><a href="work/egca-pro/">Case study</a><a href="#try">Try the roster reader</a><a href="https://github.com/Ankesh2107/egca-pro-mobile-manual">Code</a></p>
+    <img src="assets/shots/egca.webp" width="1280" height="680" alt="EGCA Pro on a computer with 16 sample flights in the queue and the third one being filled in">
+  </div></div></section>
+
+  <section class="stop" id="p-realty"><div class="pin"><div class="copy">
+    <h2>Realty AI</h2>
+    <p>A property sales agent that answers on WhatsApp, Instagram, Messenger and the phone, in the customer’s own mix of English and Hindi. It searches listings, books visits and hands over to a person when it should.</p>
+    <p class="stack">Next.js, Gemini function calling, Supabase, Twilio</p>
+    <p class="links"><a href="work/realty-ai/">Case study</a><a href="https://realestate-lead-management.vercel.app/watch-demo">Watch the demo</a><a href="https://github.com/Ankesh2107/realestate_lead_management">Code</a></p>
+    <img src="assets/shots/realty.webp" width="1280" height="680" alt="Realty AI chat qualifying a buyer who wants a three bedroom flat in Noida">
+  </div></div></section>
+
+  <section class="stop" id="p-business"><div class="pin"><div class="copy">
+    <h2>Business OS</h2>
+    <p>A shared spreadsheet for companies that need to control who sees which column. It opens Excel files, recalculates as you type and saves every edit to PostgreSQL. It has 18 database tables, 46 API routes and 63 tests.</p>
+    <p class="stack">Next.js, TypeScript, Prisma, PostgreSQL</p>
+    <p class="links"><a href="work/business-os/">Case study and recording</a><span>Client code, private</span></p>
+    <img src="assets/shots/businessos.webp" width="1280" height="680" alt="Business OS spreadsheet with an invented stock report">
+  </div></div></section>
+
+  <section class="stop" id="p-grants"><div class="pin"><div class="copy">
+    <h2>GrantPulse</h2>
+    <p>Searches live US government grants, scores how well each one fits you and says why. Then it starts a proposal draft, which can’t be approved while a fact is missing.</p>
+    <p class="stack">FastAPI, MongoDB, React</p>
+    <p class="links"><a href="https://ankesh2107.github.io/Grant-Push/">Try it live</a><a href="https://github.com/Ankesh2107/Grant-Push">Code</a></p>
+    <img src="assets/shots/grantpulse.webp" width="1280" height="680" alt="GrantPulse planner with real grants sorted into the months they close, each with a score out of 100">
+  </div></div></section>
+
+  <section class="stop" id="p-tiptoe" data-kind="video"><div class="pin"><div class="copy">
+    <h2>Tiptoe</h2>
+    <p>A 30-second film about a mother who marks her son’s height on the door frame, year after year. Python scripts drive Blender for the characters, cloth and rendering.</p>
+    <p class="stack">Blender, Python</p>
+    <p class="links"><span>Work in progress, motion preview shown</span></p>
+    <img src="assets/shots/tiptoe.webp" width="540" height="960" alt="A mother in a blue sari marks her son's height on a green door frame">
+  </div></div></section>
+
+  <section class="stop film" id="p-dandak"><div class="pin"><div class="copy">
+    <h2>Dandak Van</h2>
+    <p>A 30-second battle from the Ramayana: 41 shots, every one drawn by code. The score is made in Python and synced to the cuts.</p>
+    <p class="stack">JavaScript, Python, FFmpeg</p>
+    <p class="links"><span>Keep scrolling to play it</span></p>
+    <img src="assets/film/d/000.webp" width="880" height="440" loading="lazy" alt="A lone archer stands in a forest clearing against a red sunset">
+  </div></div></section>
+
+  <section id="contact"><div class="pin"><div class="end">
+    <h2>Got work that repeats itself?</h2>
+    <p>That’s the kind I like to automate. I’m open to full-stack and AI automation roles, remote or on site.</p>
+    <a class="btn" href="mailto:ankeshrai2003@gmail.com">Email me</a><a class="btn" href="Ankesh_Rai_Resume.pdf">Resume</a><a class="btn" href="https://linkedin.com/in/ankesh-rai-a93a5b452">LinkedIn</a><a class="btn" href="https://github.com/Ankesh2107">GitHub</a>
+  </div></div></section>
+
+  <section id="try">
+    <div class="try-head">
+      <h2>Turn a roster into a logbook</h2>
+      <p>This is the roster reader from EGCA Pro, running in your browser. Change a time, a date or an airport on the left and the logbook follows. The airline and its flights are invented.</p>
+    </div>
+    <div class="desk">
+      <div class="roster">
+        <label for="roster-text">Airline roster</label>
+        <div class="sheet"><i class="bar" aria-hidden="true"></i><textarea id="roster-text" spellcheck="false" autocomplete="off" wrap="off" rows="15">Tuesday, 6 January 2026
+ZZ530 17:20 - 19:35 DEL - CCU FO Flight Time: 02:15
+ZZ531 20:25 - 22:55 CCU - DEL FO Flight Time: 02:30
+
+Wednesday, 7 January 2026
+ZZ288 23:40 - 01:25 DEL - JLR FO Flight Time: 01:45
+
+Thursday, 8 January 2026
+Day off
+
+Monday, 12 January 2026
+Standby 04:00 - 12:00 DEL
+ZZ350 05:55 - 08:10 DEL - HYD CP Flight Time: 02:15
+ZZ351 09:00 - 11:20 HYD - DEL CP Flight Time: 02:20</textarea></div>
+      </div>
+      <div class="logbook">
+        <table>
+          <caption>Pilot’s logbook</caption>
+          <thead><tr><th scope="col">Date</th><th scope="col">Flight</th><th scope="col">From</th><th scope="col">Off</th><th scope="col">To</th><th scope="col">On</th><th scope="col">Role</th><th scope="col">Time</th></tr></thead>
+          <tbody id="log"></tbody>
+          <tfoot><tr><th scope="row" colspan="7">Total</th><td id="log-total"></td></tr></tfoot>
+        </table>
+        <button class="fill" type="button">Fill the logbook</button>
+      </div>
+    </div>
+    <p class="note" id="log-note" role="status"></p>
+    <p class="more"><a href="https://ankesh2107.github.io/overlapsai-parser-py/">Read a whole roster PDF</a><a href="work/egca-pro/">How the full app works</a></p>
+  </section>
+
+  <section id="index">
+    <h2>All projects</h2>
+    <ul class="rows">
+      <li><h3>EGCA Pro</h3><p>Fills in pilots’ logbooks from a roster PDF</p><p class="tech">Electron, React Native, Python</p><p class="to"><a href="work/egca-pro/">Case study</a><a href="https://github.com/Ankesh2107/egca-pro-mobile-manual">Code</a></p></li>
+      <li><h3>Realty AI</h3><p>Property sales agent for chat and phone, in English and Hindi</p><p class="tech">Next.js, Gemini, Supabase, Twilio</p><p class="to"><a href="work/realty-ai/">Case study</a><a href="https://realestate-lead-management.vercel.app">Live site</a><a href="https://github.com/Ankesh2107/realestate_lead_management">Code</a></p></li>
+      <li><h3>Business OS</h3><p>Shared spreadsheet with roles, versions and an audit log</p><p class="tech">Next.js, Prisma, PostgreSQL</p><p class="to"><a href="work/business-os/">Case study</a></p></li>
+      <li><h3>GrantPulse</h3><p>Finds US grants, scores the fit and starts the proposal</p><p class="tech">FastAPI, MongoDB, React, Groq</p><p class="to"><a href="https://ankesh2107.github.io/Grant-Push/">Live demo</a><a href="https://github.com/Ankesh2107/Grant-Push">Code</a></p></li>
+      <li><h3>Lead pipeline</h3><p>Cleans 90 messy leads, checks consent and queues drafts. Crash it halfway and it picks up where it stopped.</p><p class="tech">Python, SQLite, Flask, Pyodide</p><p class="to"><a href="https://ankesh2107.github.io/lead-pipeline/">Live demo</a><a href="https://github.com/Ankesh2107/lead-pipeline">Code</a></p></li>
+      <li><h3>Ticket prioritizer</h3><p>Ranks support tickets by urgency, says why and drafts a reply</p><p class="tech">Node.js, Express, Groq</p><p class="to"><a href="https://ankesh2107.github.io/ai-support-ticket-prioritizer/">Live demo</a><a href="https://github.com/Ankesh2107/ai-support-ticket-prioritizer">Code</a></p></li>
+      <li><h3>Email assistant</h3><p>Sorts an email into support, sales or general and drafts the reply</p><p class="tech">Node.js, Express, Cloudflare Workers</p><p class="to"><a href="https://ankesh2107.github.io/ai-email-assistant/">Live demo</a><a href="https://github.com/Ankesh2107/ai-email-assistant">Code</a></p></li>
+      <li><h3>Roster parser</h3><p>Reads a roster PDF into flights, in Python and in the browser</p><p class="tech">Python, Flask, pdfplumber, pdf.js</p><p class="to"><a href="https://ankesh2107.github.io/overlapsai-parser-py/">Live demo</a><a href="https://github.com/Ankesh2107/overlapsai-parser-py">Code</a></p></li>
+      <li><h3>LeadOps AI</h3><p>Lead score, first email and follow-up tasks from one form</p><p class="tech">Node.js, Express, Groq</p><p class="to"><a href="https://demo-final-three.vercel.app">Live demo</a></p></li>
+      <li><h3>Aham System</h3><p>Personal growth app built on Indian ideas, with ambient sound made live in the browser</p><p class="tech">React, TypeScript, Supabase</p><p class="to"><span>Private</span></p></li>
+      <li><h3>Tiptoe</h3><p>3D animated short, in progress</p><p class="tech">Blender, Python</p><p class="to"><a href="#p-tiptoe">Watch above</a></p></li>
+      <li><h3>Dandak Van</h3><p>2D battle film, drawn entirely by code</p><p class="tech">JavaScript, Python, FFmpeg</p><p class="to"><a href="#p-dandak">Watch above</a></p></li>
+    </ul>
+
+    <h2 id="skills">What I work with</h2>
+    <div class="skills">
+      <div><h3>Interfaces</h3><ul><li>React, Next.js</li><li>TypeScript, JavaScript</li><li>React Native, Expo</li><li>Electron</li><li>Three.js, Tailwind CSS</li></ul></div>
+      <div><h3>Servers and data</h3><ul><li>Node.js, Express</li><li>Python, FastAPI, Flask</li><li>PostgreSQL, SQLite, MongoDB</li><li>Supabase, Prisma</li><li>Docker, Vercel</li></ul></div>
+      <div><h3>AI and automation</h3><ul><li>Gemini and Groq APIs</li><li>Function calling</li><li>WhatsApp, Messenger, Twilio voice</li><li>PDF parsing</li><li>Human approval flows</li></ul></div>
+      <div><h3>Film and 3D</h3><ul><li>Blender scripting</li><li>Code-drawn 2D animation</li><li>FFmpeg</li><li>Web Audio</li></ul></div>
+    </div>
+    <footer><p>Ankesh Rai</p><p>The stepwell is drawn live in your browser, after Chand Baori in Rajasthan. <button class="link" type="button" data-xray>See how it’s built</button></p><p class="reach"><a href="mailto:ankeshrai2003@gmail.com">ankeshrai2003@gmail.com</a><a href="https://linkedin.com/in/ankesh-rai-a93a5b452">LinkedIn</a><a href="https://github.com/Ankesh2107">GitHub</a></p></footer>
+  </section>
+</main>
+<noscript><style>.fill,[data-xray]{display:none}</style></noscript>
+<script type="module" src="try.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

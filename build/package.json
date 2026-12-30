@@ -1,0 +1,15 @@
+{
+  "name": "ankesh-portfolio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node pages.mjs && esbuild src/main.js --bundle --minify --format=esm --target=es2022 --outfile=../site/app.js && esbuild src/try.js --bundle --minify --format=esm --target=es2022 --outfile=../site/try.js",
+    "test": "node --test test.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

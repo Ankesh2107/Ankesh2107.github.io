@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Realty AI, a case study by Ankesh Rai</title>
+<meta name="description" content="A multilingual property sales agent for chat and phone, and the serverless bug that made its replies vanish.">
+<link rel="canonical" href="https://ankesh2107.github.io/work/realty-ai/">
+<meta property="og:type" content="article"><meta property="og:url" content="https://ankesh2107.github.io/work/realty-ai/">
+<meta property="og:title" content="Realty AI, a case study by Ankesh Rai"><meta property="og:description" content="A multilingual property sales agent for chat and phone, and the serverless bug that made its replies vanish.">
+<meta property="og:image" content="https://ankesh2107.github.io/og.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#26143a">
+<link rel="icon" href="../../icon.svg">
+<link rel="preload" href="../../assets/fonts/anek-latin-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../work.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header><a href="../../">Ankesh Rai</a><nav aria-label="Main"><a href="../../#index">Projects</a><a href="../../#contact">Contact</a><a href="../../Ankesh_Rai_Resume.pdf">Resume</a></nav></header>
+<main id="main">
+<div class="top">
+  <h1>Realty AI</h1>
+  <div><p class="intro">A sales agent for a property agency. It answers on WhatsApp, Instagram, Messenger and the phone, in whatever mix of English and Hindi the customer uses. It finds listings, books visits and calls a person when it should.</p><p class="links"><a href="https://realestate-lead-management.vercel.app">Live site</a><a href="https://realestate-lead-management.vercel.app/watch-demo">Watch the demo</a><a href="https://github.com/Ankesh2107/realestate_lead_management">Code</a></p><p class="stack">Next.js 16, TypeScript, Gemini, Supabase, Twilio</p></div>
+</div>
+<figure class="cloth"><img src="../../assets/shots/realty.webp" width="1280" height="680" alt="A buyer asks for a three bedroom flat in Noida and the agent asks a follow-up question"><figcaption>From the live site. The agency and its 23 listings are made up.</figcaption></figure>
+<section><h2>The problem</h2><div class="prose">
+<p>Property buyers write the way they talk: “2 BHK chahiye Noida mein, under 80 lakh”. They send it in three messages, on whichever app they have open.</p>
+<p>A chatbot with fixed questions loses them. A free-talking model is worse, because it will happily invent a flat, a price or a booking.</p>
+</div></section>
+<section><h2>How it works</h2><ol class="flow">
+<li><b>Four channels</b><span>WhatsApp, Instagram, Messenger, phone. Unsigned requests are refused</span></li>
+<li><b>Wait</b><span>Chat messages sent in a row are joined into one</span></li>
+<li><b>One turn</b><span>The same code answers every channel</span></li>
+<li><b>Gemini</b><span>Can only ask for one of six actions, such as “search properties”</span></li>
+<li><b>The action</b><span>My code runs it on the database and returns the real result</span></li>
+<li class="person"><b>A person</b><span>Takes over when the customer is upset or asks for one</span></li>
+</ol><div class="prose"><p>The model never touches the database. If a search fails, it is told that it failed.</p></div></section>
+<section class="bug"><h2>The hardest bug: replies that vanished</h2><div class="prose">
+<p>The agent waits a few seconds before it answers, so three quick messages get one reply. That works on an ordinary server. On a serverless host, the function is frozen the moment it answers WhatsApp, and the waiting reply is frozen with it.</p>
+<p>Send the messages and watch both versions.</p></div>
+<div class="sim" data-sim>
+  <div class="lane" data-lane="before"><h3>Before</h3><div class="chat" aria-live="polite"></div><p class="state"><i></i><span>Function asleep</span></p></div>
+  <div class="lane" data-lane="after"><h3>After</h3><div class="chat" aria-live="polite"></div><p class="state"><i></i><span>Function asleep</span></p></div>
+  <button type="button">Send three messages</button><small>A simulation with a shorter wait. No model is called.</small>
+</div>
+<div class="pair"><figure class="code"><figcaption>Before</figcaption><pre tabindex="0"><code>entry.timer = setTimeout(
+  () =&gt; flush(k, onReply), DEBOUNCE_MS);
+// the webhook returns, the host freezes the timer</code></pre></figure><figure class="code"><figcaption>After</figcaption><pre tabindex="0"><code>waitUntil(
+  add(key, text, { ...who, onReply }, messageId));
+// the host keeps running until add() is finished,
+// and add() finishes after the reply is sent</code></pre></figure></div>
+<div class="prose"><p>Fixing it exposed a quieter one. The history query sorted oldest first and took 24 rows, so in a long chat the agent only ever saw the beginning. Short tests looked perfect.</p></div></section>
+<section><h2>Where it stands</h2><div class="prose">
+<ul><li>7 tests cover the waiting, the signatures, the login session, the model fallback and prices in lakh and crore.</li>
+<li>If a model is retired or busy, the next one in the list takes the turn.</li>
+<li>The dashboard shows leads, visits and handovers behind a login.</li></ul>
+<p>Messages are joined in memory. If two land on different servers, the customer gets two replies. For a busy agency I’d move the waiting into a shared queue.</p>
+</div></section>
+</main>
+<footer><a class="next" href="../business-os/">Next: Business OS</a><p><a href="mailto:ankeshrai2003@gmail.com">Email me</a><a href="../../">Back to the stepwell</a></p></footer>
+<script type="module" src="../sim.js"></script>
+</body>
+</html>

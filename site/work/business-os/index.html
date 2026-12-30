@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business OS, a case study by Ankesh Rai</title>
+<meta name="description" content="A shared spreadsheet with permissions down to the column, and the memory bug that kept crashing its server.">
+<link rel="canonical" href="https://ankesh2107.github.io/work/business-os/">
+<meta property="og:type" content="article"><meta property="og:url" content="https://ankesh2107.github.io/work/business-os/">
+<meta property="og:title" content="Business OS, a case study by Ankesh Rai"><meta property="og:description" content="A shared spreadsheet with permissions down to the column, and the memory bug that kept crashing its server.">
+<meta property="og:image" content="https://ankesh2107.github.io/og.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#26143a">
+<link rel="icon" href="../../icon.svg">
+<link rel="preload" href="../../assets/fonts/anek-latin-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../work.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header><a href="../../">Ankesh Rai</a><nav aria-label="Main"><a href="../../#index">Projects</a><a href="../../#contact">Contact</a><a href="../../Ankesh_Rai_Resume.pdf">Resume</a></nav></header>
+<main id="main">
+<div class="top">
+  <h1>Business OS</h1>
+  <div><p class="intro">Business OS is a spreadsheet for a whole company. It works like the ones people already know, and adds roles, history, comments and a record of who changed what.</p><p class="links"><a href="mailto:ankeshrai2003@gmail.com?subject=Business%20OS%20walkthrough">Ask for a walkthrough</a></p><p class="stack">Next.js, TypeScript, Prisma, PostgreSQL, the Univer spreadsheet engine</p></div>
+</div>
+<figure class="cloth"><video src="../../assets/clips/business-os.mp4" poster="../../assets/clips/business-os.webp" width="1280" height="886" controls muted playsinline preload="none" aria-label="Recording: two stock numbers are changed, the totals and statuses recalculate, and the edits are saved"></video><figcaption>Two stock numbers change, the totals and statuses follow, and each edit is saved. The report is invented. 16 seconds, no sound.</figcaption></figure>
+<section><h2>The problem</h2><div class="prose">
+<p>A spreadsheet has one lock for the whole file. This client needed staff to edit some columns, see others and not know that a few exist.</p>
+<p>It also had to feel like Excel. People would bring their old files and expect the formulas, colours and merged cells to survive.</p>
+</div></section>
+<section><h2>How it works</h2><ol class="flow">
+<li><b>Your file</b><span>Excel, CSV, TSV or JSON, checked by its contents and not only its name</span></li>
+<li><b>The sheet</b><span>Edits show at once and wait in a queue</span></li>
+<li><b>46 API routes</b><span>Check the session, then the role, for that sheet and column</span></li>
+<li><b>Edit log</b><span>Every change is a row in PostgreSQL, one of 18 tables</span></li>
+<li><b>Checkpoint</b><span>A saved version you can go back to</span></li>
+<li class="person"><b>Everyone else</b><span>Sees the change live, if they’re allowed to</span></li>
+</ol></section>
+<section class="bug"><h2>The hardest bug: every keystroke rebuilt the workbook</h2><div class="prose">
+<p>The server had 512 MB of memory and kept dying when a few people typed at once.</p>
+<p>Each edit was saved as one small row, which was right. But afterwards, in the background, the server loaded the last version, replayed every edit since and copied the whole workbook, only to update a second table. Three people typing meant three full workbooks in memory at once.</p></div>
+<div class="pair"><figure class="code"><figcaption>Before</figcaption><pre tabindex="0"><code>const operation = await operationRepository.append(dto);
+
+// after every cell edit, in the background:
+this.loadWorkbook(dto.workbookId).then(loaded =&gt; {
+  // find the sheet, then write all of its cells again
+  worksheetRepository.updateWorksheetCellData(…);
+});</code></pre></figure><figure class="code"><figcaption>After</figcaption><pre tabindex="0"><code>const operation = await operationRepository.append(dto);
+
+// loadWorkbook() on every cell edit rebuilds and
+// copies the whole workbook, which exhausts 512 MB.
+// The second table is updated at a checkpoint.</code></pre></figure></div>
+<div class="prose"><p>The crashes had hidden another problem. When a save was refused for lack of permission, the browser tried again, forever. Now a refused edit is dropped, and only real outages are retried, with longer and longer waits.</p></div></section>
+<section><h2>Where it stands</h2><div class="prose">
+<ul><li>63 tests pass. They cover permissions, sessions, linked sheets, imports and saving.</li>
+<li>A checkpoint can be restored, and admin actions are written to an audit log.</li></ul>
+<p>It was a client project, so the code is private. I’m happy to walk you through it on a call. Next I’d load only the rows on screen, so very large workbooks open faster.</p>
+</div></section>
+</main>
+<footer><a class="next" href="../egca-pro/">Next: EGCA Pro</a><p><a href="mailto:ankeshrai2003@gmail.com">Email me</a><a href="../../">Back to the stepwell</a></p></footer>
+</body>
+</html>
